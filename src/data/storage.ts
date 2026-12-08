@@ -1,0 +1,43 @@
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { LogData, Settings } from './types';
+import { DEFAULT_REMINDER } from '../config';
+
+// The web build is a public demo: nothing is persisted, a page reload starts empty.
+// On iOS/Android everything is stored on the device.
+const PERSIST = Platform.OS !== 'web';
+
+const DATA_KEY = 'logfit:data:v1';
+const SETTINGS_KEY = 'logfit:settings:v1';
+
+export const emptyData = (): LogData => ({ schema: 1, entries: {} });
+export const defaultSettings = (): Settings => ({
+  theme: 'system',
+  weightUnit: 'kg',
+  reminder: { ...DEFAULT_REMINDER },
+  notifAsked: false,
+});
+
+export async function loadAll(): Promise<{ data: LogData; settings: Settings }> {
+  if (!PERSIST) return { data: emptyData(), settings: defaultSettings() };
+  const [[, d], [, s]] = await AsyncStorage.multiGet([DATA_KEY, SETTINGS_KEY]);
+  const data = d ? (JSON.parse(d) as LogData) : emptyData();
+  const settings = { ...defaultSettings(), ...(s ? (JSON.parse(s) as Partial<Settings>) : {}) };
+  return { data, settings };
+}
+
+// Writes are coalesced so fast typing doesn't hammer storage.
+let pending: ReturnType<typeof setTimeout> | undefined;
+export function saveData(data: LogData) {
+  if (!PERSIST) return;
+  if (pending) clearTimeout(pending);
+  pending = setTimeout(() => {
+    pending = undefined;
+    AsyncStorage.setItem(DATA_KEY, JSON.stringify(data)).catch((e) => console.error('saveData failed', e));
+  }, 250);
+}
+
+export function saveSettings(s: Settings) {
+  if (!PERSIST) return;
+  AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(s)).catch((e) => console.error('saveSettings failed', e));
+}

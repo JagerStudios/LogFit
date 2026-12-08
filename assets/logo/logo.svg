@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>LogFit</title>
+  <!-- LogFit mark: "Dot bars" — a dot-matrix bar chart, steps and kcal as dots.
+       Replace this file to change the logo everywhere, then run: npm run logo -->
+  <g fill="#000">
+    <circle cx="44" cy="212" r="20"/>
+    <circle cx="100" cy="212" r="20"/>
+    <circle cx="100" cy="156" r="20"/>
+    <circle cx="100" cy="100" r="20"/>
+    <circle cx="156" cy="212" r="20"/>
+    <circle cx="156" cy="156" r="20"/>
+    <circle cx="212" cy="212" r="20"/>
+    <circle cx="212" cy="156" r="20"/>
+    <circle cx="212" cy="100" r="20"/>
+    <circle cx="212" cy="44" r="20"/>
+  </g>
+</svg>

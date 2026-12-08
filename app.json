@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "LogFit",
+    "slug": "logfit",
+    "scheme": "logfit",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#FFFAFA",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.logfit.mobile"
+    },
+    "android": {
+      "package": "app.logfit.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#0C0C0C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "name": "LogFit",
+      "shortName": "LogFit",
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 96,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFAFA",
+          "dark": {
+            "image": "./assets/splash-icon-dark.png",
+            "backgroundColor": "#0C0C0C"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#0C0C0C"
+        }
+      ],
+      "expo-sharing",
+      "expo-font",
+      "expo-localization"
+    ],
+    "experiments": {
+      "baseUrl": "/LogFit"
+    }
+  }
+}

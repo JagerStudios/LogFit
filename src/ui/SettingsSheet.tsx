@@ -1,0 +1,150 @@
+import React, { useState } from 'react';
+import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from '../data/store';
+import type { DayEntry, ThemeMode } from '../data/types';
+import { Segmented } from './Segmented';
+import { Txt } from './Txt';
+import { useTheme, O } from './theme';
+import { SmallButton } from './SmallButton';
+import { parseImport, pickTextFile, shareFile, toCSV, toJSON } from '../lib/io';
+import { requestReminderPermission } from '../lib/notify';
+import { todayKey } from '../lib/date';
+import { t } from '../i18n';
+
+const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+
+export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const th = useTheme();
+  const insets = useSafeAreaInsets();
+  const { settings, updateSettings, data, replaceEntries } = useStore();
+  const [msg, setMsg] = useState<string | null>(null);
+  const r = settings.reminder;
+
+  const shiftTime = (mins: number) => {
+    const total = (((r.hour * 60 + r.minute + mins) % 1440) + 1440) % 1440;
+    updateSettings({ reminder: { ...r, hour: Math.floor(total / 60), minute: total % 60 } });
+  };
+
+  const doImport = async () => {
+    setMsg(null);
+    try {
+      const text = await pickTextFile();
+      if (text == null) return;
+      const rows = parseImport(text);
+      // Merge: imported days overwrite days with the same date, others are kept.
+      const merged: Record<string, DayEntry> = { ...data.entries };
+      rows.forEach((e) => (merged[e.date] = e));
+      replaceEntries(merged);
+      setMsg(t.settings.imported(rows.length));
+    } catch (e) {
+      console.error('Import failed', e);
+      setMsg(`${t.settings.importFailed} (${(e as Error).message})`);
+    }
+  };
+
+  const stamp = todayKey();
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.25)' }} onPress={onClose} accessibilityLabel={t.settings.close} />
+      <View
+        accessibilityViewIsModal
+        style={{ backgroundColor: th.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: th.a(O.line), maxHeight: '80%' }}
+      >
+        <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 24 + insets.bottom, gap: 22 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Txt size={17} weight="semibold" accessibilityRole="header">
+              {t.settings.title}
+            </Txt>
+            <Pressable onPress={onClose} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Txt size={15} opacity={O.muted}>
+                {t.settings.close}
+              </Txt>
+            </Pressable>
+          </View>
+
+          <View style={{ gap: 8 }}>
+            <Txt size={13} weight="medium" opacity={O.muted}>
+              {t.settings.theme}
+            </Txt>
+            <Segmented<ThemeMode>
+              label={t.settings.theme}
+              value={settings.theme}
+              onChange={(theme) => updateSettings({ theme })}
+              options={[
+                { value: 'system', label: t.settings.system },
+                { value: 'light', label: t.settings.light },
+                { value: 'dark', label: t.settings.dark },
+              ]}
+            />
+          </View>
+
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
+              <Txt size={15}>{t.settings.reminder}</Txt>
+              <Switch
+                value={r.enabled}
+                onValueChange={async (enabled) => {
+                  if (enabled) await requestReminderPermission();
+                  updateSettings({ reminder: { ...r, enabled }, notifAsked: true });
+                }}
+                trackColor={{ false: th.a(O.line), true: th.fg }}
+                thumbColor={th.bg}
+                // react-native-web only: otherwise the active thumb is teal.
+                {...({ activeThumbColor: th.bg } as object)}
+                ios_backgroundColor={th.a(O.line)}
+                accessibilityLabel={t.settings.reminder}
+              />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: r.enabled ? 1 : O.faint }}>
+              <Txt size={15} opacity={O.muted}>
+                {t.settings.reminderTime}
+              </Txt>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Stepper label={t.settings.earlier} text="−" onPress={() => shiftTime(-15)} disabled={!r.enabled} />
+                <Txt size={22} weight="light" num style={{ width: 72, textAlign: 'center' }} accessibilityLiveRegion="polite">
+                  {`${pad(r.hour)}:${pad(r.minute)}`}
+                </Txt>
+                <Stepper label={t.settings.later} text="+" onPress={() => shiftTime(15)} disabled={!r.enabled} />
+              </View>
+            </View>
+          </View>
+
+          <View style={{ gap: 10 }}>
+            <Txt size={13} weight="medium" opacity={O.muted}>
+              {t.settings.data}
+            </Txt>
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              <SmallButton label={t.settings.exportJson} onPress={() => shareFile(`logfit-${stamp}.json`, toJSON(data), 'application/json').catch((e) => setMsg(String(e)))} />
+              <SmallButton label={t.settings.exportCsv} onPress={() => shareFile(`logfit-${stamp}.csv`, toCSV(data), 'text/csv').catch((e) => setMsg(String(e)))} />
+              <SmallButton label={t.settings.import} onPress={doImport} />
+            </View>
+            {msg && (
+              <Txt size={13} opacity={O.muted} accessibilityLiveRegion="polite">
+                {msg}
+              </Txt>
+            )}
+          </View>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function Stepper({ label, text, onPress, disabled }: { label: string; text: string; onPress: () => void; disabled?: boolean }) {
+  const th = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: th.a(O.line), alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Txt size={20} weight="light">
+        {text}
+      </Txt>
+    </Pressable>
+  );
+}
