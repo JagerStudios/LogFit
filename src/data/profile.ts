@@ -10,6 +10,8 @@ export interface Profile {
   instagram: string | null;
   /** Only ever present for the signed-in user's own profile. */
   birthDate?: string | null;
+  /** Own profile only: accepted consent version, null if never accepted. */
+  consentVersion?: number | null;
 }
 
 export const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
@@ -23,7 +25,7 @@ export const avatarUrl = (path: string | null | undefined) =>
 export async function fetchMyProfile(userId: string): Promise<Profile> {
   const [pub, priv] = await Promise.all([
     supabase.from('profiles').select('id, username, avatar_path, instagram').eq('id', userId).single(),
-    supabase.from('profile_private').select('birth_date').eq('id', userId).single(),
+    supabase.from('profile_private').select('birth_date, consent_version').eq('id', userId).single(),
   ]);
   if (pub.error) throw pub.error;
   if (priv.error) throw priv.error;
@@ -33,7 +35,17 @@ export async function fetchMyProfile(userId: string): Promise<Profile> {
     avatarPath: pub.data.avatar_path,
     instagram: pub.data.instagram,
     birthDate: priv.data.birth_date,
+    consentVersion: priv.data.consent_version,
   };
+}
+
+/** Records that the user accepted the terms, privacy policy and health-data consent. */
+export async function saveConsent(userId: string, version: number) {
+  const { error } = await supabase
+    .from('profile_private')
+    .update({ consent_version: version, consented_at: new Date().toISOString() })
+    .eq('id', userId);
+  if (error) throw error;
 }
 
 export class UsernameTakenError extends Error {}

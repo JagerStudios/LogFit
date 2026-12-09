@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Logo } from '../brand/Logo';
 import { Button } from '../ui/Button';
 import { Txt, FONTS } from '../ui/Txt';
 import { useTheme, O } from '../ui/theme';
 import { signInWith, signInWithPassword, type Provider } from '../lib/auth';
-import { AUTH_PROVIDERS } from '../config';
+import { AUTH_PROVIDERS, CONSENT_VERSION, LEGAL } from '../config';
+import { IconCheck } from '../ui/Icons';
 import type { GateState } from '../data/account';
-import { avatarUrl, saveMyProfile, uploadAvatar, USERNAME_RE, UsernameTakenError, type Profile } from '../data/profile';
+import { avatarUrl, saveConsent, saveMyProfile, uploadAvatar, USERNAME_RE, UsernameTakenError, type Profile } from '../data/profile';
 import { t } from '../i18n';
 
 export function GateView({ state }: { state: GateState }) {
@@ -19,6 +20,8 @@ export function GateView({ state }: { state: GateState }) {
       return <SignIn />;
     case 'error':
       return <ErrorView error={state.error} retry={state.retry} />;
+    case 'consent':
+      return <Consent userId={state.userId} profile={state.profile} done={state.done} decline={state.decline} />;
     case 'onboarding':
       return <Onboarding userId={state.userId} profile={state.profile} done={state.done} />;
     default:
@@ -131,6 +134,128 @@ function DevSignIn() {
 
 const pad2 = (s: string) => (s.length === 1 ? `0${s}` : s);
 
+const MIN_AGE = 13;
+
+function Check({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: React.ReactNode }) {
+  const th = useTheme();
+  return (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 6 }}
+    >
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          marginTop: 1,
+          borderRadius: 6,
+          borderWidth: 1.5,
+          borderColor: checked ? th.fg : th.a(O.faint),
+          backgroundColor: checked ? th.fg : 'transparent',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {checked && <IconCheck size={14} color={th.bg} />}
+      </View>
+      <View style={{ flex: 1 }}>{children}</View>
+    </Pressable>
+  );
+}
+
+function Consent({ userId, profile, done, decline }: { userId: string; profile: Profile; done: (p: Profile) => void; decline: () => Promise<void> }) {
+  const th = useTheme();
+  const [terms, setTerms] = useState(false);
+  const [health, setHealth] = useState(false);
+  const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const run = async (kind: 'accept' | 'decline') => {
+    setErr(null);
+    setBusy(kind);
+    try {
+      if (kind === 'accept') {
+        await saveConsent(userId, CONSENT_VERSION);
+        done({ ...profile, consentVersion: CONSENT_VERSION });
+      } else {
+        await decline();
+      }
+    } catch (e) {
+      console.error(`consent ${kind} failed`, e);
+      setErr(`${t.consent.failed} ${(e as Error).message}`);
+      setBusy(null);
+    }
+  };
+
+  const link = (label: string, url: string) => (
+    <Txt
+      size={14}
+      weight="semibold"
+      accessibilityRole="link"
+      onPress={() => Linking.openURL(url).catch((e) => console.error('open link failed', e))}
+      style={{ textDecorationLine: 'underline' }}
+    >
+      {label}
+    </Txt>
+  );
+
+  return (
+    <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: O.ghost }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Logo size={64} />
+      </View>
+      <View
+        accessibilityViewIsModal
+        style={{ maxHeight: '92%', backgroundColor: th.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: th.a(O.line) }}
+      >
+        <ScrollView contentContainerStyle={{ padding: 24, gap: 18 }}>
+          <Txt size={22} weight="semibold" accessibilityRole="header">
+            {t.consent.title}
+          </Txt>
+          <View style={{ gap: 10 }}>
+            {t.consent.points.map((line) => (
+              <View key={line} style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: th.a(O.muted), marginTop: 8 }} />
+                <Txt size={14} opacity={O.muted} style={{ flex: 1 }} selectable>
+                  {line}
+                </Txt>
+              </View>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            {link(t.consent.terms, LEGAL.terms)}
+            {link(t.consent.privacy, LEGAL.privacy)}
+          </View>
+          <View style={{ gap: 6 }}>
+            <Check checked={terms} onToggle={() => setTerms((v) => !v)}>
+              <Txt size={14}>{t.consent.acceptTerms}</Txt>
+            </Check>
+            <Check checked={health} onToggle={() => setHealth((v) => !v)}>
+              <Txt size={14}>{t.consent.healthConsent}</Txt>
+            </Check>
+          </View>
+          <View style={{ gap: 10 }}>
+            <Button primary label={t.consent.accept} busy={busy === 'accept'} disabled={!terms || !health || !!busy} onPress={() => run('accept')} />
+            <Button label={t.consent.decline} busy={busy === 'decline'} disabled={!!busy} onPress={() => run('decline')} />
+            {err && (
+              <Txt size={13} color={th.red} selectable>
+                {err}
+              </Txt>
+            )}
+          </View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+const oldEnough = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y + MIN_AGE, m - 1, d) <= new Date();
+};
+
 /** Returns YYYY-MM-DD for a real date between 1900 and today, else null. */
 function validBirthDate(d: string, m: string, y: string): string | null {
   const day = Number(d);
@@ -154,7 +279,9 @@ function Onboarding({ userId, profile, done }: { userId: string; profile: Profil
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const birth = validBirthDate(bd.d, bd.m, bd.y);
+  const date = validBirthDate(bd.d, bd.m, bd.y);
+  const tooYoung = !!date && !oldEnough(date);
+  const birth = tooYoung ? null : date;
   const userOk = USERNAME_RE.test(username);
   const shownPhoto = photo ?? avatarUrl(profile.avatarPath);
 
@@ -247,12 +374,12 @@ function Onboarding({ userId, profile, done }: { userId: string; profile: Profil
                 placeholderTextColor={th.a(O.faint)}
                 accessibilityLabel={`${t.onboarding.birthDate} ${k === 'd' ? t.onboarding.day : k === 'm' ? t.onboarding.month : t.onboarding.year}`}
                 selectionColor={th.fg}
-                style={[input, { flex: k === 'y' ? 2 : 1, fontVariant: ['tabular-nums'] }]}
+                style={[input, { width: k === 'y' ? 96 : 64, minWidth: 0, fontVariant: ['tabular-nums'] }]}
               />
             ))}
           </View>
           <Txt size={12} color={bd.y.length === 4 && !birth ? th.red : undefined} opacity={bd.y.length === 4 && !birth ? 1 : O.faint}>
-            {bd.y.length === 4 && !birth ? t.onboarding.invalidDate : t.onboarding.birthHint}
+            {tooYoung ? t.onboarding.tooYoung : bd.y.length === 4 && !birth ? t.onboarding.invalidDate : t.onboarding.birthHint}
           </Txt>
         </View>
 

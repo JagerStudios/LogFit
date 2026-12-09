@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, View, useWindowDimensions, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
+import { Animated, Pressable, ScrollView, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import { useStore } from '../data/store';
 import type { DayEntry } from '../data/types';
@@ -15,7 +15,8 @@ import { addDays, fromKey, longDate, toKey, todayKey, weekdayMon, type DayKey } 
 import { fmtInt } from '../lib/format';
 import { t } from '../i18n';
 
-const LEFT = 18; // weekday label gutter
+const PAD = 24; // screen edge padding
+const LEFT = 18; // weekday label gutter, fixed outside the scroller
 const TOP = 18; // month label row
 
 interface YearLayout {
@@ -79,7 +80,7 @@ export function CalendarScreen() {
           </Txt>
           <View
             accessible
-            accessibilityLabel={`${t.calendar.thisYear}: ${summary.days} ${t.calendar.daysLogged}, ${summary.workouts} ${t.calendar.workouts}`}
+            accessibilityLabel={`${t.calendar.thisYear}: ${summary.days} ${summary.days === 1 ? t.calendar.dayLogged : t.calendar.daysLogged}, ${summary.workouts} ${summary.workouts === 1 ? t.calendar.workout : t.calendar.workouts}`}
             style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', marginTop: 2 }}
           >
             <Txt size={40} weight="light" num>
@@ -87,7 +88,7 @@ export function CalendarScreen() {
             </Txt>
             <Txt size={14} opacity={O.muted}>
               {' '}
-              {t.calendar.daysLogged}
+              {summary.days === 1 ? t.calendar.dayLogged : t.calendar.daysLogged}
               {'   ·   '}
             </Txt>
             <Txt size={40} weight="light" num>
@@ -95,7 +96,7 @@ export function CalendarScreen() {
             </Txt>
             <Txt size={14} opacity={O.muted}>
               {' '}
-              {t.calendar.workouts}
+              {summary.workouts === 1 ? t.calendar.workout : t.calendar.workouts}
             </Txt>
           </View>
           <Legend th={th} />
@@ -133,10 +134,10 @@ function Legend({ th }: { th: Theme }) {
   };
   return (
     <View style={{ flexDirection: 'row', gap: 14, marginTop: 10, flexWrap: 'wrap' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      {item('empty', undefined)}
-      {item('logged', { date: '', kcal: 1 })}
-      {item('workout', { date: '', sport: 'weights' })}
-      {item('today', { date: '', kcal: 1 }, true)}
+      {item(t.calendar.legend.empty, undefined)}
+      {item(t.calendar.legend.logged, { date: '', kcal: 1 })}
+      {item(t.calendar.legend.workout, { date: '', sport: 'weights' })}
+      {item(t.calendar.legend.today, { date: '', kcal: 1 }, true)}
     </View>
   );
 }
@@ -157,19 +158,20 @@ const YearGrid = memo(function YearGrid({
   const th = useTheme();
   const { lockSwipe } = useNav();
   const sr = useScreenReader();
-  const { width: screenW } = useWindowDimensions();
   const L = useMemo(() => layoutFor(year), [year]);
-  const width = LEFT + L.cols * CELL + 24;
+  const width = L.cols * CELL;
+  const [viewW, setViewW] = useState(0);
   const height = TOP + 7 * CELL;
   const scroll = useRef<ScrollViewInstance>(null);
   const todayIdx = today.startsWith(String(year)) ? dayIndexOf(today) : L.days - 1;
   const lastIdx = today.startsWith(String(year)) ? todayIdx : year < Number(today.slice(0, 4)) ? L.days - 1 : -1;
 
-  // Open with today (or the year's end) in view.
+  // Open with today's week (or the year's end) at the right edge.
   useEffect(() => {
-    const x = LEFT + cellOf(L, todayIdx).col * CELL - screenW * 0.6;
+    if (!viewW) return;
+    const x = (cellOf(L, todayIdx).col + 1) * CELL + PAD - viewW;
     requestAnimationFrame(() => scroll.current?.scrollTo({ x: Math.max(0, x), animated: false }));
-  }, [L, todayIdx, screenW]);
+  }, [L, todayIdx, viewW]);
 
   const dots = useMemo(() => {
     const out: React.ReactNode[] = [];
@@ -179,7 +181,7 @@ const YearGrid = memo(function YearGrid({
       const spec = dotSpec(th, entries[k], i > lastIdx);
       if (!spec) continue;
       const { col, row } = cellOf(L, i);
-      const cx = LEFT + col * CELL + CELL / 2;
+      const cx = col * CELL + CELL / 2;
       const cy = TOP + row * CELL + CELL / 2;
       if (spec.ring) out.push(<Circle key={`r${i}`} cx={cx} cy={cy} r={spec.r + 2} stroke={spec.ring} strokeWidth={1} fill="none" />);
       out.push(<Circle key={i} cx={cx} cy={cy} r={spec.r} fill={spec.fill} />);
@@ -194,7 +196,7 @@ const YearGrid = memo(function YearGrid({
         const idx = dayIndexOf(toKey(new Date(year, mi, 1)));
         const { col } = cellOf(L, idx);
         return (
-          <SvgText key={m} x={LEFT + col * CELL + 2} y={11} fontSize={10} fontFamily={FONTS.regular} fill={th.a(O.faint)}>
+          <SvgText key={m} x={col * CELL + 2} y={11} fontSize={10} fontFamily={FONTS.regular} fill={th.a(O.faint)}>
             {m}
           </SvgText>
         );
@@ -204,7 +206,7 @@ const YearGrid = memo(function YearGrid({
 
   const onPress = (ev: GestureResponderEvent) => {
     const { locationX, locationY } = ev.nativeEvent;
-    const col = Math.floor((locationX - 24 - LEFT) / CELL);
+    const col = Math.floor(locationX / CELL);
     const row = Math.min(6, Math.max(0, Math.floor((locationY - TOP) / CELL)));
     if (col < 0) return;
     const idx = col * 7 + row - L.offset;
@@ -223,10 +225,19 @@ const YearGrid = memo(function YearGrid({
   }, [selected, scale]);
 
   return (
-    <View style={{ flexDirection: 'row' }}>
+    <View style={{ flexDirection: 'row', paddingLeft: PAD }}>
+      <Svg width={LEFT} height={height} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        {[0, 2, 4].map((wd, i) => (
+          <SvgText key={wd} x={0} y={TOP + i * 2 * CELL + 11} fontSize={9} fontFamily={FONTS.regular} fill={th.a(O.faint)}>
+            {t.weekdaysShort[wd]}
+          </SvgText>
+        ))}
+      </Svg>
       <ScrollView
         ref={scroll}
         horizontal
+        style={{ flex: 1 }}
+        onLayout={(ev) => setViewW(Math.round(ev.nativeEvent.layout.width))}
         showsHorizontalScrollIndicator={false}
         nestedScrollEnabled
         onTouchStart={() => lockSwipe(true)}
@@ -234,22 +245,17 @@ const YearGrid = memo(function YearGrid({
         onTouchCancel={() => lockSwipe(false)}
         onScrollEndDrag={() => lockSwipe(false)}
       >
-        <Pressable onPress={onPress} accessible={false} style={{ width: width + 24, height, paddingLeft: 24 } as any}>
-          <View style={{ position: 'absolute', left: 24, top: 0, width, height }} pointerEvents="none">
+        <Pressable onPress={onPress} accessible={false} style={{ width: width + PAD, height } as any}>
+          <View style={{ position: 'absolute', left: 0, top: 0, width, height }} pointerEvents="none">
             <Svg width={width} height={height}>
               {monthLabels}
-              {['M', 'W', 'F'].map((d, i) => (
-                <SvgText key={d} x={0} y={TOP + (i * 2) * CELL + 11} fontSize={9} fontFamily={FONTS.regular} fill={th.a(O.faint)}>
-                  {d}
-                </SvgText>
-              ))}
               {dots}
             </Svg>
             {sel && (
               <Animated.View
                 style={{
                   position: 'absolute',
-                  left: LEFT + sel.col * CELL - 4,
+                  left: sel.col * CELL - 4,
                   top: TOP + sel.row * CELL - 4,
                   width: CELL + 8,
                   height: CELL + 8,
@@ -288,7 +294,7 @@ function A11yCells({ year, L, lastIdx, entries, onSelect }: { year: number; L: Y
         accessibilityRole="button"
         accessibilityLabel={t.calendar.a11yDay(longDate(k), isLogged(e), sport)}
         onPress={() => onSelect(k)}
-        style={{ position: 'absolute', left: 24 + LEFT + col * CELL, top: TOP + row * CELL, width: CELL, height: CELL }}
+        style={{ position: 'absolute', left: col * CELL, top: TOP + row * CELL, width: CELL, height: CELL }}
       />,
     );
   }

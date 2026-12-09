@@ -1,9 +1,11 @@
-// All UI strings. Add a sibling file (e.g. tr.ts) with the same keys to translate.
+// All UI strings. tr.ts has the same keys; src/i18n/index.ts picks one by device language.
 export const en = {
   tabs: { calendar: 'Calendar', today: 'Today', stats: 'Stats' },
   months: ['January','February','March','April','May','June','July','August','September','October','November','December'],
   monthsShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
   weekdaysShort: ['M','T','W','T','F','S','S'],
+  /** Short date, e.g. "Dec 9". */
+  shortDate: (day: number, month: string) => `${month} ${day}`,
   units: { kg: 'kg', lb: 'lb', kcal: 'kcal', steps: 'steps', min: 'min' },
   today: {
     weightEmpty: 'Tap to log weight',
@@ -29,11 +31,14 @@ export const en = {
   },
   calendar: {
     daysLogged: 'days logged',
+    dayLogged: 'day logged',
     workouts: 'workouts',
+    workout: 'workout',
     thisYear: 'This year',
     a11yDay: (date: string, logged: boolean, sport?: string) =>
       `${date}, ${logged ? 'logged' : 'not logged'}${sport ? `, workout: ${sport}` : ''}`,
     noData: 'No entry',
+    legend: { empty: 'empty', logged: 'logged', workout: 'workout', today: 'today' },
   },
   stats: {
     weight: 'Weight',
@@ -90,8 +95,26 @@ export const en = {
     month: 'MM',
     year: 'YYYY',
     invalidDate: 'Enter a valid date.',
+    tooYoung: 'You must be at least 13 to use LogFit.',
     continue: 'Continue',
     saving: 'Saving…',
+  },
+  consent: {
+    title: 'Before you start',
+    points: [
+      'Your entries (weight, calories, steps, workouts) and profile are stored so you can use LogFit on any device.',
+      'Friends you accept can see your entries and current weight. Other users only see your username, photo and Instagram.',
+      'The LogFit administrator (Jager Studios) can view all data to run and support the service. It is never sold or used for ads.',
+      'Data is stored with Supabase on servers in India (Mumbai).',
+      'You can withdraw your consent and have your account and data deleted at any time: jagerstudios@proton.me',
+    ],
+    acceptTerms: 'I have read and accept the Terms and the Privacy Policy.',
+    terms: 'Terms',
+    privacy: 'Privacy Policy',
+    healthConsent: 'I explicitly consent to the processing of my health data (weight, calories, steps, workouts) and its storage abroad, as described above.',
+    accept: 'Accept and continue',
+    decline: 'Decline and sign out',
+    failed: 'Could not save your answer. Try again.',
   },
   account: {
     title: 'Account',
@@ -104,6 +127,7 @@ export const en = {
     body: 'Log today: weight, kcal, steps, workout.',
     askTitle: 'Daily reminder',
     askBody: 'One quiet reminder each evening, skipped on days you already logged.',
+    channel: 'Daily reminder',
     allow: 'Allow',
     notNow: 'Not now',
   },

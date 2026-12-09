@@ -28,7 +28,7 @@ export const longDate = (k: DayKey) => {
 
 export const shortDate = (k: DayKey) => {
   const d = fromKey(k);
-  return `${t.monthsShort[d.getMonth()]} ${d.getDate()}`;
+  return t.shortDate(d.getDate(), t.monthsShort[d.getMonth()]);
 };
 
 export const monthLabel = (y: number, m: number) => `${t.months[m]} ${y}`;

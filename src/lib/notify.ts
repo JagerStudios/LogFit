@@ -18,7 +18,7 @@ export async function requestReminderPermission(): Promise<boolean> {
   if (!supported) return false;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('reminder', {
-      name: 'Daily reminder',
+      name: t.notif.channel,
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }

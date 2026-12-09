@@ -28,3 +28,10 @@ export const SUPABASE = {
 
 /** Sign-in buttons. Apple is wired up but hidden until the Apple Developer account exists. */
 export const AUTH_PROVIDERS = { google: true, apple: false } as const;
+
+/** Bump when the terms, privacy policy or consent text change in a way users must accept again. */
+export const CONSENT_VERSION = 1;
+export const LEGAL = {
+  privacy: 'https://logfit.jagerstudios.com/privacy.html',
+  terms: 'https://logfit.jagerstudios.com/terms.html',
+} as const;

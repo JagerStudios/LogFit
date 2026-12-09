@@ -1,6 +1,8 @@
+import { getLocales } from 'expo-localization';
 import { en, type Strings } from './en';
+import { tr } from './tr';
 
-// Single place to pick the language. Add `tr` here when it exists.
-const tables: Record<string, Strings> = { en };
-export const t: Strings = tables.en;
-export const LOCALE = 'en-US';
+// Turkish devices get Turkish; everything else English. Picked once at start-up.
+export const LANG: 'en' | 'tr' = getLocales()[0]?.languageCode === 'tr' ? 'tr' : 'en';
+export const t: Strings = LANG === 'tr' ? tr : en;
+export const LOCALE = LANG === 'tr' ? 'tr-TR' : 'en-US';

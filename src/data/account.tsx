@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { CLOUD, supabase } from '../lib/supabase';
+import { CONSENT_VERSION } from '../config';
 import { fetchMyProfile, isComplete, type Profile } from './profile';
 import { startSync, stopSyncAndWipe, syncNow } from './sync';
 
@@ -23,6 +24,7 @@ export type GateState =
   | { kind: 'loading' }
   | { kind: 'signedOut' }
   | { kind: 'error'; error: Error; retry: () => void }
+  | { kind: 'consent'; userId: string; profile: Profile; done: (p: Profile) => void; decline: () => Promise<void> }
   | { kind: 'onboarding'; userId: string; profile: Profile; done: (p: Profile) => void }
   | { kind: 'ready' };
 
@@ -75,7 +77,8 @@ export function AccountGate({ renderGate, children }: { renderGate: (s: GateStat
     };
   }, [uid, attempt, setProfile]);
 
-  const ready = !!uid && isComplete(profile);
+  const consented = (profile?.consentVersion ?? 0) >= CONSENT_VERSION;
+  const ready = !!uid && consented && isComplete(profile);
 
   useEffect(() => {
     if (!ready || !uid) return;
@@ -96,6 +99,14 @@ export function AccountGate({ renderGate, children }: { renderGate: (s: GateStat
   if (!session || !uid) return <>{renderGate({ kind: 'signedOut' })}</>;
   if (error) return <>{renderGate({ kind: 'error', error, retry: () => setAttempt((n) => n + 1) })}</>;
   if (!profile) return <>{renderGate({ kind: 'loading' })}</>;
+  if (!consented) {
+    const decline = async () => {
+      await AsyncStorage.removeItem(cacheKey(uid));
+      const { error: e } = await supabase.auth.signOut();
+      if (e) throw e;
+    };
+    return <>{renderGate({ kind: 'consent', userId: uid, profile, done: setProfile, decline })}</>;
+  }
   if (!ready) return <>{renderGate({ kind: 'onboarding', userId: uid, profile, done: setProfile })}</>;
   return <Ctx.Provider value={{ userId: uid, profile, setProfile, signOut }}>{children}</Ctx.Provider>;
 }
