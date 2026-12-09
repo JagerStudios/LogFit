@@ -132,6 +132,8 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
             )}
           </View>
 
+          <DeleteAccount />
+
           <Txt size={12} opacity={O.faint} num>
             LogFit {Constants.expoConfig?.version ?? ''}
           </Txt>
@@ -200,6 +202,65 @@ function AccountRow() {
         <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
           <Txt size={14} weight={armed ? 'semibold' : 'regular'} color={armed ? th.red : th.a(O.muted)}>
             {armed ? t.account.confirmSignOut : t.account.signOut}
+          </Txt>
+        </Pressable>
+      </View>
+      {err && (
+        <Txt size={12} color={th.red} selectable>
+          {err}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
+/** Two steps: the first tap explains what happens, the second deletes. */
+function DeleteAccount() {
+  const th = useTheme();
+  const account = useAccount();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!account) return null;
+
+  const confirm = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await account.deleteAccount();
+    } catch (e) {
+      console.error('deleteAccount failed', e);
+      setErr(`${t.account.deleteFailed} (${(e as Error).message})`);
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
+        <Txt size={14} color={th.red}>
+          {t.account.delete}
+        </Txt>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ gap: 10, borderWidth: 1, borderColor: th.red, borderRadius: 14, padding: 14 }}>
+      <Txt size={15} weight="semibold" color={th.red}>
+        {t.account.deleteTitle}
+      </Txt>
+      <Txt size={13} opacity={O.muted}>
+        {t.account.deleteBody}
+      </Txt>
+      <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+        <Pressable onPress={confirm} disabled={busy} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Txt size={14} weight="semibold" color={th.red}>
+            {busy ? t.account.deleting : t.account.deleteConfirm}
+          </Txt>
+        </Pressable>
+        <Pressable onPress={() => setOpen(false)} disabled={busy} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Txt size={14} opacity={O.muted}>
+            {t.account.deleteCancel}
           </Txt>
         </Pressable>
       </View>

@@ -22,6 +22,9 @@ import { dur, DUR } from './src/ui/motion';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
+import { LogsScreen } from './src/screens/LogsScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
+import { FriendsProvider, useFriends } from './src/data/friends';
 import { onReminderTap, rescheduleReminders } from './src/lib/notify';
 import { todayKey } from './src/lib/date';
 import { Txt } from './src/ui/Txt';
@@ -67,7 +70,9 @@ export default function App() {
     <SafeAreaProvider>
       <DataProvider initialData={boot.data} initialSettings={boot.settings}>
         <AccountGate renderGate={(s) => <GateShell state={s} />}>
-          <Root />
+          <FriendsProvider>
+            <Root />
+          </FriendsProvider>
         </AccountGate>
       </DataProvider>
     </SafeAreaProvider>
@@ -94,14 +99,19 @@ function GateShell({ state }: { state: GateState }) {
   );
 }
 
+const TODAY = TABS.indexOf('today');
+
 function Root() {
   const { settings, updateSettings, data, requestFocus } = useStore();
   const dark = useResolvedDark(settings.theme);
   const th = dark ? DARK : LIGHT;
   const { width } = useWindowDimensions();
   const pager = useRef<ScrollViewInstance>(null);
-  const [index, setIndex] = useState(1);
-  const [mounted, setMounted] = useState({ calendar: false, stats: false });
+  const friends = useFriends();
+  const [index, setIndex] = useState(TODAY);
+  // Today renders at once; Calendar right after first paint; the rest on first visit.
+  const [mounted, setMounted] = useState<Record<TabKey, boolean>>({ logs: false, calendar: false, today: true, profile: false, stats: false });
+  const mount = useCallback((k: TabKey | undefined) => k && setMounted((m) => (m[k] ? m : { ...m, [k]: true })), []);
   const [swipeLocked, setSwipeLocked] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [, setDayTick] = useState(0);
@@ -122,20 +132,19 @@ function Root() {
     Animated.timing(fade, { toValue: 0, duration: d, useNativeDriver: true }).start(() => setFadeFrom(null));
   }, [th.bg, fade]);
 
-  // Calendar mounts right after first paint; Stats only when first visited.
   useEffect(() => {
-    const id = setTimeout(() => setMounted((m) => ({ ...m, calendar: true })), 50);
+    const id = setTimeout(() => mount('calendar'), 50);
     return () => clearTimeout(id);
-  }, []);
+  }, [mount]);
 
   const go = useCallback(
     (tab: TabKey) => {
       const i = TABS.indexOf(tab);
-      if (tab === 'stats') setMounted((m) => ({ ...m, stats: true }));
+      mount(tab);
       setIndex(i);
       pager.current?.scrollTo({ x: i * width, animated: dur(1) > 0 });
     },
-    [width],
+    [width, mount],
   );
 
   // Keep the pager on the right page after rotation / resize.
@@ -146,7 +155,9 @@ function Root() {
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = e.nativeEvent.contentOffset.x;
-    if (x > width * 1.05 && !mounted.stats) setMounted((m) => ({ ...m, stats: true }));
+    // Mount whichever pages are coming into view.
+    mount(TABS[Math.floor(x / width)]);
+    mount(TABS[Math.ceil(x / width)]);
     const i = Math.round(x / width);
     if (i !== index && Math.abs(x - i * width) < width * 0.1) setIndex(i);
   };
@@ -175,6 +186,21 @@ function Root() {
     return () => sub.remove();
   }, []);
 
+  const page = (k: TabKey) => {
+    switch (k) {
+      case 'logs':
+        return <LogsScreen active={index === TABS.indexOf('logs')} />;
+      case 'calendar':
+        return <CalendarScreen />;
+      case 'today':
+        return <TodayScreen dark={dark} onToggleTheme={() => updateSettings({ theme: dark ? 'light' : 'dark' })} />;
+      case 'profile':
+        return <ProfileScreen active={index === TABS.indexOf('profile')} />;
+      case 'stats':
+        return <StatsScreen />;
+    }
+  };
+
   const nav = useMemo(() => ({ go, lockSwipe: setSwipeLocked, openSettings: () => setSettingsOpen(true) }), [go]);
 
   return (
@@ -193,22 +219,18 @@ function Root() {
             scrollEnabled={!swipeLocked}
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            contentOffset={{ x: width, y: 0 }}
+            contentOffset={{ x: width * TODAY, y: 0 }}
             onScroll={onScroll}
             scrollEventThrottle={32}
             style={{ flex: 1 }}
           >
-            <View style={{ width }} accessibilityElementsHidden={index !== 0} importantForAccessibility={index === 0 ? 'auto' : 'no-hide-descendants'}>
-              {mounted.calendar && <CalendarScreen />}
-            </View>
-            <View style={{ width }} accessibilityElementsHidden={index !== 1} importantForAccessibility={index === 1 ? 'auto' : 'no-hide-descendants'}>
-              <TodayScreen dark={dark} onToggleTheme={() => updateSettings({ theme: dark ? 'light' : 'dark' })} />
-            </View>
-            <View style={{ width }} accessibilityElementsHidden={index !== 2} importantForAccessibility={index === 2 ? 'auto' : 'no-hide-descendants'}>
-              {mounted.stats && <StatsScreen />}
-            </View>
+            {TABS.map((k, i) => (
+              <View key={k} style={{ width }} accessibilityElementsHidden={index !== i} importantForAccessibility={index === i ? 'auto' : 'no-hide-descendants'}>
+                {mounted[k] && page(k)}
+              </View>
+            ))}
           </ScrollView>
-          <TabBar active={TABS[index]} onPress={go} />
+          <TabBar active={TABS[index]} onPress={go} badge={{ profile: !!friends?.incoming.length }} />
           {fadeFrom && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: fadeFrom, opacity: fade }} />}
         </SafeAreaView>
         <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />

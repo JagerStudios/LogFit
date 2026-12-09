@@ -118,3 +118,61 @@ export function IconClose({ size = 16, color, stroke = 1.4 }: P) {
     </Base>
   );
 }
+
+/** Terminal window: the Logs tab. */
+export function IconLogs({ size, color, stroke = 1.4 }: P) {
+  const c = useC(color);
+  return (
+    <Base size={size}>
+      <Rect x={3.5} y={5} width={17} height={14} rx={2.5} stroke={c} strokeWidth={stroke} />
+      <Path d="M7.5 10l2.5 2-2.5 2M12 15h4.5" stroke={c} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" />
+    </Base>
+  );
+}
+
+export function IconProfile({ size, color, stroke = 1.4 }: P) {
+  const c = useC(color);
+  return (
+    <Base size={size}>
+      <Circle cx={12} cy={9} r={3.6} stroke={c} strokeWidth={stroke} />
+      <Path d="M5 19.5c1.3-3.2 4-4.8 7-4.8s5.7 1.6 7 4.8" stroke={c} strokeWidth={stroke} strokeLinecap="round" />
+    </Base>
+  );
+}
+
+export function IconUserPlus({ size, color, stroke = 1.4 }: P) {
+  const c = useC(color);
+  return (
+    <Base size={size}>
+      <Circle cx={10} cy={9} r={3.4} stroke={c} strokeWidth={stroke} />
+      <Path d="M3.5 19.5c1.2-3 3.7-4.6 6.5-4.6s5.3 1.6 6.5 4.6M18.5 7v6M15.5 10h6" stroke={c} strokeWidth={stroke} strokeLinecap="round" />
+    </Base>
+  );
+}
+
+export function IconHeart({ size = 18, color, stroke = 1.4, filled }: P & { filled?: boolean }) {
+  const c = useC(color);
+  return (
+    <Base size={size}>
+      <Path
+        d="M12 19.5s-7-4.3-7-9.3A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.2c0 5-7 9.3-7 9.3Z"
+        stroke={c}
+        strokeWidth={stroke}
+        strokeLinejoin="round"
+        fill={filled ? c : 'none'}
+      />
+    </Base>
+  );
+}
+
+/** Instagram glyph (outline), used next to a linked handle. */
+export function IconInstagram({ size = 18, color, stroke = 1.5 }: P) {
+  const c = useC(color);
+  return (
+    <Base size={size}>
+      <Rect x={3.5} y={3.5} width={17} height={17} rx={5} stroke={c} strokeWidth={stroke} />
+      <Circle cx={12} cy={12} r={3.9} stroke={c} strokeWidth={stroke} />
+      <Circle cx={17.1} cy={6.9} r={1.1} fill={c} />
+    </Base>
+  );
+}

@@ -1,15 +1,16 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconCalendar, IconStats, IconToday } from './Icons';
+import { IconCalendar, IconLogs, IconProfile, IconStats, IconToday } from './Icons';
 import { Txt } from './Txt';
 import { useTheme, O } from './theme';
 import { TABS, type TabKey } from './nav';
 import { t } from '../i18n';
 
-const ICONS = { calendar: IconCalendar, today: IconToday, stats: IconStats } as const;
+const ICONS = { logs: IconLogs, calendar: IconCalendar, today: IconToday, profile: IconProfile, stats: IconStats } as const;
 
-export function TabBar({ active, onPress }: { active: TabKey; onPress: (k: TabKey) => void }) {
+/** `badge` puts a small yellow dot on a tab (e.g. pending friend requests). */
+export function TabBar({ active, onPress, badge }: { active: TabKey; onPress: (k: TabKey) => void; badge?: Partial<Record<TabKey, boolean>> }) {
   const th = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -25,11 +26,14 @@ export function TabBar({ active, onPress }: { active: TabKey; onPress: (k: TabKe
             key={k}
             onPress={() => onPress(k)}
             accessibilityRole="tab"
-            accessibilityLabel={t.tabs[k]}
+            accessibilityLabel={badge?.[k] ? `${t.tabs[k]} •` : t.tabs[k]}
             accessibilityState={{ selected: on }}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 8, minHeight: 52, gap: 3 }}
           >
-            <Icon size={22} color={on ? th.fg : th.a(O.faint)} stroke={on ? 1.8 : 1.3} />
+            <View>
+              <Icon size={22} color={on ? th.fg : th.a(O.faint)} stroke={on ? 1.8 : 1.3} />
+              {badge?.[k] && <View style={{ position: 'absolute', top: -1, right: -3, width: 7, height: 7, borderRadius: 4, backgroundColor: th.yellow }} />}
+            </View>
             <Txt size={11} weight={on ? 'semibold' : 'regular'} opacity={on ? 1 : O.faint}>
               {t.tabs[k]}
             </Txt>

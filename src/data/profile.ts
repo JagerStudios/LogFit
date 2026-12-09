@@ -23,17 +23,20 @@ export const avatarUrl = (path: string | null | undefined) =>
   path ? supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl : null;
 
 export async function fetchMyProfile(userId: string): Promise<Profile> {
-  const [pub, priv] = await Promise.all([
-    supabase.from('profiles').select('id, username, avatar_path, instagram').eq('id', userId).single(),
+  const [pub, priv, ig] = await Promise.all([
+    supabase.from('profiles').select('id, username, avatar_path').eq('id', userId).single(),
     supabase.from('profile_private').select('birth_date, consent_version').eq('id', userId).single(),
+    // Instagram is friends-only, so it is not selectable from profiles.
+    supabase.rpc('instagram_of', { ids: [userId] }),
   ]);
   if (pub.error) throw pub.error;
   if (priv.error) throw priv.error;
+  if (ig.error) throw ig.error;
   return {
     id: pub.data.id,
     username: pub.data.username,
     avatarPath: pub.data.avatar_path,
-    instagram: pub.data.instagram,
+    instagram: (ig.data as { instagram: string }[])[0]?.instagram ?? null,
     birthDate: priv.data.birth_date,
     consentVersion: priv.data.consent_version,
   };

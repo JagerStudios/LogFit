@@ -12,6 +12,7 @@ interface Account {
   profile: Profile;
   setProfile: (p: Profile) => void;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
 }
 
 const Ctx = createContext<Account | null>(null);
@@ -94,6 +95,24 @@ export function AccountGate({ renderGate, children }: { renderGate: (s: GateStat
     if (e) throw e;
   }, [uid]);
 
+  // Deletes the avatar file, then the account (the database cascades to every row), then local data.
+  const deleteAccount = useCallback(async () => {
+    if (!uid) return;
+    const { data: files, error: listError } = await supabase.storage.from('avatars').list(uid);
+    if (listError) throw listError;
+    if (files.length) {
+      const { error: rmError } = await supabase.storage.from('avatars').remove(files.map((f) => `${uid}/${f.name}`));
+      if (rmError) throw rmError;
+    }
+    const { error: rpcError } = await supabase.rpc('delete_my_account');
+    if (rpcError) throw rpcError;
+    await stopSyncAndWipe({ upload: false });
+    await AsyncStorage.removeItem(cacheKey(uid));
+    // The user no longer exists, so the server may reject this; the local session is cleared either way.
+    const { error: e } = await supabase.auth.signOut({ scope: 'local' });
+    if (e) console.error('local sign-out after deletion failed', e);
+  }, [uid]);
+
   if (!CLOUD) return <>{children}</>;
   if (session === undefined) return <>{renderGate({ kind: 'loading' })}</>;
   if (!session || !uid) return <>{renderGate({ kind: 'signedOut' })}</>;
@@ -108,5 +127,5 @@ export function AccountGate({ renderGate, children }: { renderGate: (s: GateStat
     return <>{renderGate({ kind: 'consent', userId: uid, profile, done: setProfile, decline })}</>;
   }
   if (!ready) return <>{renderGate({ kind: 'onboarding', userId: uid, profile, done: setProfile })}</>;
-  return <Ctx.Provider value={{ userId: uid, profile, setProfile, signOut }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ userId: uid, profile, setProfile, signOut, deleteAccount }}>{children}</Ctx.Provider>;
 }

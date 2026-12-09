@@ -142,7 +142,7 @@ function Legend({ th }: { th: Theme }) {
   );
 }
 
-const YearGrid = memo(function YearGrid({
+export const YearGrid = memo(function YearGrid({
   year,
   entries,
   today,
@@ -226,13 +226,15 @@ const YearGrid = memo(function YearGrid({
 
   return (
     <View style={{ flexDirection: 'row', paddingLeft: PAD }}>
-      <Svg width={LEFT} height={height} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Svg width={LEFT} height={height}>
         {[0, 2, 4].map((wd, i) => (
           <SvgText key={wd} x={0} y={TOP + i * 2 * CELL + 11} fontSize={9} fontFamily={FONTS.regular} fill={th.a(O.faint)}>
             {t.weekdaysShort[wd]}
           </SvgText>
         ))}
       </Svg>
+      </View>
       <ScrollView
         ref={scroll}
         horizontal

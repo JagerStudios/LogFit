@@ -9,7 +9,7 @@ import { signInWith, signInWithPassword, type Provider } from '../lib/auth';
 import { AUTH_PROVIDERS, CONSENT_VERSION, LEGAL } from '../config';
 import { IconCheck } from '../ui/Icons';
 import type { GateState } from '../data/account';
-import { avatarUrl, saveConsent, saveMyProfile, uploadAvatar, USERNAME_RE, UsernameTakenError, type Profile } from '../data/profile';
+import { avatarUrl, INSTAGRAM_RE, saveConsent, saveMyProfile, uploadAvatar, USERNAME_RE, UsernameTakenError, type Profile } from '../data/profile';
 import { LANG, t } from '../i18n';
 
 export function GateView({ state }: { state: GateState }) {
@@ -268,10 +268,12 @@ function validBirthDate(d: string, m: string, y: string): string | null {
   return `${y}-${pad2(m)}-${pad2(d)}`;
 }
 
-function Onboarding({ userId, profile, done }: { userId: string; profile: Profile; done: (p: Profile) => void }) {
+/** First-run profile setup; with `editing` it is the Edit profile form. */
+export function Onboarding({ userId, profile, done, editing }: { userId: string; profile: Profile; done: (p: Profile) => void; editing?: boolean }) {
   const th = useTheme();
   const [photo, setPhoto] = useState<string | null>(null);
   const [username, setUsername] = useState(profile.username ?? '');
+  const [instagram, setInstagram] = useState(profile.instagram ?? '');
   const [bd, setBd] = useState(() => {
     const [y, m, d] = (profile.birthDate ?? '--').split('-');
     return { d: d ?? '', m: m ?? '', y: y ?? '' };
@@ -283,6 +285,7 @@ function Onboarding({ userId, profile, done }: { userId: string; profile: Profil
   const tooYoung = !!date && !oldEnough(date);
   const birth = tooYoung ? null : date;
   const userOk = USERNAME_RE.test(username);
+  const igOk = !instagram || INSTAGRAM_RE.test(instagram);
   const shownPhoto = photo ?? avatarUrl(profile.avatarPath);
 
   const pick = async () => {
@@ -291,14 +294,15 @@ function Onboarding({ userId, profile, done }: { userId: string; profile: Profil
   };
 
   const submit = async () => {
-    if (!userOk || !birth) return;
+    if (!userOk || !birth || !igOk) return;
     setErr(null);
     setBusy(true);
     try {
       let avatarPath = profile.avatarPath;
       if (photo) avatarPath = await uploadAvatar(userId, photo, profile.avatarPath);
-      await saveMyProfile(userId, { username, birthDate: birth, avatarPath });
-      done({ ...profile, username, birthDate: birth, avatarPath });
+      const ig = instagram || null;
+      await saveMyProfile(userId, { username, birthDate: birth, avatarPath, instagram: ig });
+      done({ ...profile, username, birthDate: birth, avatarPath, instagram: ig });
     } catch (e) {
       console.error('onboarding save failed', e);
       setErr(e instanceof UsernameTakenError ? t.onboarding.usernameTaken : (e as Error).message);
@@ -319,15 +323,15 @@ function Onboarding({ userId, profile, done }: { userId: string; profile: Profil
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 28, gap: 28 }}>
-        <View style={{ gap: 6, marginTop: 24 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: editing ? 0 : 28, paddingBottom: 28, gap: 28 }}>
+        {!editing && <View style={{ gap: 6, marginTop: 24 }}>
           <Txt size={28} weight="semibold" accessibilityRole="header">
             {t.onboarding.title}
           </Txt>
           <Txt size={15} opacity={O.muted}>
             {t.onboarding.subtitle}
           </Txt>
-        </View>
+        </View>}
 
         <Pressable onPress={pick} accessibilityRole="button" accessibilityLabel={shownPhoto ? t.onboarding.changePhoto : t.onboarding.photo} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <View style={{ width: 88, height: 88, borderRadius: 44, borderWidth: 1, borderColor: th.a(O.line), overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
@@ -360,6 +364,26 @@ function Onboarding({ userId, profile, done }: { userId: string; profile: Profil
 
         <View style={{ gap: 4 }}>
           <Txt size={13} weight="medium" opacity={O.muted}>
+            {t.profile.instagram}
+          </Txt>
+          <TextInput
+            value={instagram}
+            onChangeText={(s) => setInstagram(s.replace(/^@/, '').replace(/\s/g, '').slice(0, 30))}
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="@"
+            placeholderTextColor={th.a(O.faint)}
+            accessibilityLabel={t.profile.instagram}
+            selectionColor={th.fg}
+            style={input}
+          />
+          <Txt size={12} color={igOk ? undefined : th.red} opacity={igOk ? O.faint : 1}>
+            {igOk ? t.profile.instagramHint : t.profile.instagramInvalid}
+          </Txt>
+        </View>
+
+        <View style={{ gap: 4 }}>
+          <Txt size={13} weight="medium" opacity={O.muted}>
             {t.onboarding.birthDate}
           </Txt>
           <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -384,7 +408,7 @@ function Onboarding({ userId, profile, done }: { userId: string; profile: Profil
         </View>
 
         <View style={{ gap: 12 }}>
-          <Button primary label={t.onboarding.continue} busy={busy} disabled={!userOk || !birth} onPress={submit} />
+          <Button primary label={editing ? t.profile.save : t.onboarding.continue} busy={busy} disabled={!userOk || !birth || !igOk} onPress={submit} />
           {err && (
             <Txt size={13} color={th.red} selectable>
               {err}

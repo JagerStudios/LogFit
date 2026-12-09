@@ -171,9 +171,10 @@ export async function syncNow() {
 }
 
 /** Pushes what's left, then forgets the account and local data. */
-export async function stopSyncAndWipe() {
+/** Stops syncing and clears local data. Pass upload: false when the account is being deleted. */
+export async function stopSyncAndWipe({ upload = true }: { upload?: boolean } = {}) {
   if (pushTimer) clearTimeout(pushTimer);
-  if (userId) await push();
+  if (userId && upload) await push();
   userId = null;
   state = { owner: null, dirty: [], lastPulled: null };
   await AsyncStorage.removeItem(KEY);
