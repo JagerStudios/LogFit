@@ -19,3 +19,12 @@ export const DEFAULT_REMINDER = { enabled: true, hour: 21, minute: 0 };
 /** Weight unit. Stored values are always kg; only display/entry converts. */
 export type WeightUnit = 'kg' | 'lb';
 export const KG_PER_LB = 0.45359237;
+
+/** Supabase project. The publishable key is meant to ship inside the app; access is enforced by row-level security. */
+export const SUPABASE = {
+  url: 'https://bdbqijuhrtkjovehnnbj.supabase.co',
+  key: 'sb_publishable_06K5bF53vHCNX87h1jlESQ_aBKDnsjg',
+} as const;
+
+/** Sign-in buttons. Apple is wired up but hidden until the Apple Developer account exists. */
+export const AUTH_PROVIDERS = { google: true, apple: false } as const;

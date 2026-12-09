@@ -1,0 +1,229 @@
+import React, { useState } from 'react';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { Logo } from '../brand/Logo';
+import { Button } from '../ui/Button';
+import { Txt, FONTS } from '../ui/Txt';
+import { useTheme, O } from '../ui/theme';
+import { signInWith, type Provider } from '../lib/auth';
+import { AUTH_PROVIDERS } from '../config';
+import type { GateState } from '../data/account';
+import { avatarUrl, saveMyProfile, uploadAvatar, USERNAME_RE, UsernameTakenError, type Profile } from '../data/profile';
+import { t } from '../i18n';
+
+export function GateView({ state }: { state: GateState }) {
+  switch (state.kind) {
+    case 'loading':
+      return <Loading />;
+    case 'signedOut':
+      return <SignIn />;
+    case 'error':
+      return <ErrorView error={state.error} retry={state.retry} />;
+    case 'onboarding':
+      return <Onboarding userId={state.userId} profile={state.profile} done={state.done} />;
+    default:
+      return null;
+  }
+}
+
+function Loading() {
+  const th = useTheme();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <ActivityIndicator color={th.a(O.muted)} accessibilityLabel={t.auth.loading} />
+    </View>
+  );
+}
+
+function ErrorView({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <View style={{ flex: 1, padding: 32, justifyContent: 'center', gap: 16 }}>
+      <Txt size={17} weight="semibold">
+        {t.auth.offline}
+      </Txt>
+      <Txt size={13} opacity={O.muted} selectable>
+        {error.message}
+      </Txt>
+      <Button label={t.auth.retry} onPress={retry} />
+    </View>
+  );
+}
+
+function SignIn() {
+  const th = useTheme();
+  const [busy, setBusy] = useState<Provider | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const go = async (p: Provider) => {
+    setErr(null);
+    setBusy(p);
+    try {
+      await signInWith(p);
+    } catch (e) {
+      console.error('signIn failed', e);
+      setErr(`${t.auth.failed} ${(e as Error).message}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, paddingHorizontal: 28, justifyContent: 'space-between', paddingBottom: 24 }}>
+      <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
+        <Logo size={44} />
+        <Txt size={17} opacity={O.muted} style={{ maxWidth: 300 }}>
+          {t.auth.tagline}
+        </Txt>
+      </View>
+      <View style={{ gap: 12 }}>
+        {AUTH_PROVIDERS.google && <Button primary label={t.auth.google} busy={busy === 'google'} disabled={!!busy} onPress={() => go('google')} />}
+        {AUTH_PROVIDERS.apple && <Button label={t.auth.apple} busy={busy === 'apple'} disabled={!!busy} onPress={() => go('apple')} />}
+        {err && (
+          <Txt size={13} color={th.red} selectable>
+            {err}
+          </Txt>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const pad2 = (s: string) => (s.length === 1 ? `0${s}` : s);
+
+/** Returns YYYY-MM-DD for a real date between 1900 and today, else null. */
+function validBirthDate(d: string, m: string, y: string): string | null {
+  const day = Number(d);
+  const month = Number(m);
+  const year = Number(y);
+  if (!day || !month || y.length !== 4) return null;
+  const dt = new Date(year, month - 1, day);
+  if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
+  if (year < 1900 || dt > new Date()) return null;
+  return `${y}-${pad2(m)}-${pad2(d)}`;
+}
+
+function Onboarding({ userId, profile, done }: { userId: string; profile: Profile; done: (p: Profile) => void }) {
+  const th = useTheme();
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [username, setUsername] = useState(profile.username ?? '');
+  const [bd, setBd] = useState(() => {
+    const [y, m, d] = (profile.birthDate ?? '--').split('-');
+    return { d: d ?? '', m: m ?? '', y: y ?? '' };
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const birth = validBirthDate(bd.d, bd.m, bd.y);
+  const userOk = USERNAME_RE.test(username);
+  const shownPhoto = photo ?? avatarUrl(profile.avatarPath);
+
+  const pick = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 });
+    if (!res.canceled && res.assets[0]) setPhoto(res.assets[0].uri);
+  };
+
+  const submit = async () => {
+    if (!userOk || !birth) return;
+    setErr(null);
+    setBusy(true);
+    try {
+      let avatarPath = profile.avatarPath;
+      if (photo) avatarPath = await uploadAvatar(userId, photo, profile.avatarPath);
+      await saveMyProfile(userId, { username, birthDate: birth, avatarPath });
+      done({ ...profile, username, birthDate: birth, avatarPath });
+    } catch (e) {
+      console.error('onboarding save failed', e);
+      setErr(e instanceof UsernameTakenError ? t.onboarding.usernameTaken : (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const input = {
+    fontFamily: FONTS.regular,
+    fontSize: 18,
+    color: th.fg,
+    borderBottomWidth: 1,
+    borderBottomColor: th.a(O.line),
+    paddingVertical: 10,
+    minHeight: 48,
+  } as const;
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 28, gap: 28 }}>
+        <View style={{ gap: 6, marginTop: 24 }}>
+          <Txt size={28} weight="semibold" accessibilityRole="header">
+            {t.onboarding.title}
+          </Txt>
+          <Txt size={15} opacity={O.muted}>
+            {t.onboarding.subtitle}
+          </Txt>
+        </View>
+
+        <Pressable onPress={pick} accessibilityRole="button" accessibilityLabel={shownPhoto ? t.onboarding.changePhoto : t.onboarding.photo} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <View style={{ width: 88, height: 88, borderRadius: 44, borderWidth: 1, borderColor: th.a(O.line), overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+            {shownPhoto ? <Image source={{ uri: shownPhoto }} style={{ width: 88, height: 88 }} /> : <Txt size={32} weight="light" opacity={O.faint}>+</Txt>}
+          </View>
+          <Txt size={15} weight="medium">
+            {shownPhoto ? t.onboarding.changePhoto : t.onboarding.photo}
+          </Txt>
+        </Pressable>
+
+        <View style={{ gap: 4 }}>
+          <Txt size={13} weight="medium" opacity={O.muted}>
+            {t.onboarding.username}
+          </Txt>
+          <TextInput
+            value={username}
+            onChangeText={(s) => setUsername(s.toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 20))}
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="username"
+            placeholderTextColor={th.a(O.faint)}
+            accessibilityLabel={t.onboarding.username}
+            selectionColor={th.fg}
+            style={input}
+          />
+          <Txt size={12} opacity={O.faint}>
+            {t.onboarding.usernameHint}
+          </Txt>
+        </View>
+
+        <View style={{ gap: 4 }}>
+          <Txt size={13} weight="medium" opacity={O.muted}>
+            {t.onboarding.birthDate}
+          </Txt>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            {(['d', 'm', 'y'] as const).map((k) => (
+              <TextInput
+                key={k}
+                value={bd[k]}
+                onChangeText={(s) => setBd((b) => ({ ...b, [k]: s.replace(/[^0-9]/g, '').slice(0, k === 'y' ? 4 : 2) }))}
+                keyboardType="number-pad"
+                inputMode="numeric"
+                placeholder={k === 'd' ? t.onboarding.day : k === 'm' ? t.onboarding.month : t.onboarding.year}
+                placeholderTextColor={th.a(O.faint)}
+                accessibilityLabel={`${t.onboarding.birthDate} ${k === 'd' ? t.onboarding.day : k === 'm' ? t.onboarding.month : t.onboarding.year}`}
+                selectionColor={th.fg}
+                style={[input, { flex: k === 'y' ? 2 : 1, fontVariant: ['tabular-nums'] }]}
+              />
+            ))}
+          </View>
+          <Txt size={12} color={bd.y.length === 4 && !birth ? th.red : undefined} opacity={bd.y.length === 4 && !birth ? 1 : O.faint}>
+            {bd.y.length === 4 && !birth ? t.onboarding.invalidDate : t.onboarding.birthHint}
+          </Txt>
+        </View>
+
+        <View style={{ gap: 12 }}>
+          <Button primary label={t.onboarding.continue} busy={busy} disabled={!userOk || !birth} onPress={submit} />
+          {err && (
+            <Txt size={13} color={th.red} selectable>
+              {err}
+            </Txt>
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

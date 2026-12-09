@@ -1,6 +1,7 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { DayEntry, LogData, Settings } from './types';
-import { saveData, saveSettings } from './storage';
+import { emptyData, saveData, saveSettings } from './storage';
+import { bindStore, markDirty } from './sync';
 import type { DayKey } from '../lib/date';
 
 interface WeightPoint {
@@ -51,6 +52,33 @@ export function DataProvider({
   const [data, setData] = useState(initialData);
   const [settings, setSettings] = useState(initialSettings);
   const [focusNonce, setFocusNonce] = useState(0);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  // Lets the sync engine read local entries and apply remote changes (without re-marking them dirty).
+  useEffect(() => {
+    bindStore({
+      getEntries: () => dataRef.current.entries,
+      applyRemote: (upserts, deletes) => {
+        if (!upserts.length && !deletes.length) return;
+        setData((prev) => {
+          const entries = { ...prev.entries };
+          upserts.forEach((e) => (entries[e.date] = e));
+          deletes.forEach((d) => delete entries[d]);
+          const next: LogData = { ...prev, entries };
+          dataRef.current = next;
+          saveData(next);
+          return next;
+        });
+      },
+      wipe: () => {
+        const next = emptyData();
+        dataRef.current = next;
+        saveData(next);
+        setData(next);
+      },
+    });
+  }, []);
 
   const updateEntry = useCallback((date: DayKey, patch: Partial<DayEntry>) => {
     setData((prev) => {
@@ -62,6 +90,7 @@ export function DataProvider({
       saveData(next);
       return next;
     });
+    markDirty([date]);
   }, []);
 
   const deleteEntry = useCallback((date: DayKey) => {
@@ -73,12 +102,18 @@ export function DataProvider({
       saveData(next);
       return next;
     });
+    markDirty([date]);
   }, []);
 
   const replaceEntries = useCallback((entries: Record<DayKey, DayEntry>) => {
+    const prev = dataRef.current.entries;
+    const changed = [...new Set([...Object.keys(prev), ...Object.keys(entries)])].filter(
+      (d) => JSON.stringify(prev[d]) !== JSON.stringify(entries[d]),
+    );
     const next: LogData = { schema: 1, entries };
     saveData(next);
     setData(next);
+    markDirty(changed);
   }, []);
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {

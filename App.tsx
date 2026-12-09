@@ -25,6 +25,14 @@ import { StatsScreen } from './src/screens/StatsScreen';
 import { onReminderTap, rescheduleReminders } from './src/lib/notify';
 import { todayKey } from './src/lib/date';
 import { Txt } from './src/ui/Txt';
+import { AccountGate, type GateState } from './src/data/account';
+import { GateView } from './src/screens/GateScreens';
+
+let splashHidden = false;
+const hideSplash = () => {
+  splashHidden = true;
+  SplashScreen.hideAsync().catch(() => {});
+};
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -58,9 +66,31 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <DataProvider initialData={boot.data} initialSettings={boot.settings}>
-        <Root />
+        <AccountGate renderGate={(s) => <GateShell state={s} />}>
+          <Root />
+        </AccountGate>
       </DataProvider>
     </SafeAreaProvider>
+  );
+}
+
+/** Sign-in / profile setup screens, themed like the app. */
+function GateShell({ state }: { state: GateState }) {
+  const { settings } = useStore();
+  const dark = useResolvedDark(settings.theme);
+  const th = dark ? DARK : LIGHT;
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(th.bg).catch(() => {});
+  }, [th.bg]);
+  // Keep the splash screen up while the stored session is read (a few ms).
+  if (state.kind === 'loading' && !splashHidden) return null;
+  return (
+    <ThemeProvider dark={dark}>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: th.bg }} onLayout={hideSplash}>
+        <GateView state={state} />
+      </SafeAreaView>
+    </ThemeProvider>
   );
 }
 
@@ -154,7 +184,7 @@ function Root() {
         <SafeAreaView
           edges={['top', 'left', 'right']}
           style={{ flex: 1, backgroundColor: th.bg }}
-          onLayout={() => SplashScreen.hideAsync().catch(() => {})}
+          onLayout={hideSplash}
         >
           <ScrollView
             ref={pager}

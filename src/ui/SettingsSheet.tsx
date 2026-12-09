@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../data/store';
 import type { DayEntry, ThemeMode } from '../data/types';
@@ -11,6 +11,8 @@ import { parseImport, pickTextFile, shareFile, toCSV, toJSON } from '../lib/io';
 import { requestReminderPermission } from '../lib/notify';
 import { todayKey } from '../lib/date';
 import Constants from 'expo-constants';
+import { useAccount } from '../data/account';
+import { avatarUrl } from '../data/profile';
 import { t } from '../i18n';
 
 const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
@@ -64,6 +66,8 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
               </Txt>
             </Pressable>
           </View>
+
+          <AccountRow />
 
           <View style={{ gap: 8 }}>
             <Txt size={13} weight="medium" opacity={O.muted}>
@@ -151,5 +155,59 @@ function Stepper({ label, text, onPress, disabled }: { label: string; text: stri
         {text}
       </Txt>
     </Pressable>
+  );
+}
+
+/** Signed-in user + sign out (two taps). Hidden on the web demo. */
+function AccountRow() {
+  const th = useTheme();
+  const account = useAccount();
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!armed) return;
+    const id = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(id);
+  }, [armed]);
+  if (!account) return null;
+  const { profile, signOut } = account;
+  const url = avatarUrl(profile.avatarPath);
+
+  const onPress = async () => {
+    if (!armed) return setArmed(true);
+    setBusy(true);
+    setErr(null);
+    try {
+      await signOut();
+    } catch (e) {
+      console.error('signOut failed', e);
+      setErr(`${t.account.signOutFailed} (${(e as Error).message})`);
+      setBusy(false);
+      setArmed(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: th.a(O.line) }}>
+          {url && <Image source={{ uri: url }} style={{ width: 44, height: 44 }} accessibilityIgnoresInvertColors />}
+        </View>
+        <Txt size={16} weight="semibold" style={{ flex: 1 }} numberOfLines={1}>
+          @{profile.username}
+        </Txt>
+        <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Txt size={14} weight={armed ? 'semibold' : 'regular'} color={armed ? th.red : th.a(O.muted)}>
+            {armed ? t.account.confirmSignOut : t.account.signOut}
+          </Txt>
+        </Pressable>
+      </View>
+      {err && (
+        <Txt size={12} color={th.red} selectable>
+          {err}
+        </Txt>
+      )}
+    </View>
   );
 }
