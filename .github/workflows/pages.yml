@@ -1,9 +1,9 @@
-name: Deploy admin panel to GitHub Pages
+name: Redirect GitHub Pages to jagerstudios.com
 
 on:
   push:
     branches: [main]
-    paths: [public/admin/**, .github/workflows/pages.yml]
+    paths: [.github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -20,8 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Static files only; the panel lives at the root of admin.jagerstudios.com.
-      - run: mkdir -p site && cp -R public/admin/. site/ && touch site/.nojekyll
+      # kaanklcrsln.github.io/LogFit only forwards to the studio site. The admin panel moved to the jager-admin repo.
+      - run: |
+          mkdir -p site && touch site/.nojekyll
+          for f in index.html 404.html; do
+            printf '%s\n' '<!DOCTYPE html><html><head><meta charset="utf-8"><title>LogFit</title><meta http-equiv="refresh" content="0; url=https://jagerstudios.com/"><link rel="canonical" href="https://jagerstudios.com/"></head><body><a href="https://jagerstudios.com/">jagerstudios.com</a></body></html>' > site/$f
+          done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
