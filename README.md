@@ -29,7 +29,7 @@ npx expo start --web  # tarayıcıda aç
 
 ## Android APK
 
-**İndir:** [Releases](https://github.com/kaanklcrsln/LogFit/releases/latest) → `LogFit-vX.Y.Z.apk`
+**İndir:** [Releases](https://github.com/kaanklcrsln/LogFit/releases/latest) → `LogFit-vX.Y.Z.apk` (kurulmazsa `-universal` olanı)
 
 Yeni sürüm: `git tag v1.0.1 && git push --tags` → APK otomatik derlenip release'e eklenir.
 

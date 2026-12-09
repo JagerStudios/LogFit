@@ -10,6 +10,7 @@ import { SmallButton } from './SmallButton';
 import { parseImport, pickTextFile, shareFile, toCSV, toJSON } from '../lib/io';
 import { requestReminderPermission } from '../lib/notify';
 import { todayKey } from '../lib/date';
+import Constants from 'expo-constants';
 import { t } from '../i18n';
 
 const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
@@ -126,6 +127,10 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
               </Txt>
             )}
           </View>
+
+          <Txt size={12} opacity={O.faint} num>
+            LogFit {Constants.expoConfig?.version ?? ''}
+          </Txt>
         </ScrollView>
       </View>
     </Modal>

@@ -1,6 +1,6 @@
 name: Build Android APK
 
-# Push a tag like v1.0.0 to build the APK and attach it to a GitHub Release.
+# Push a tag like v1.0.0 to build the APKs and attach them to a GitHub Release.
 on:
   push:
     tags: ['v*']
@@ -26,26 +26,41 @@ jobs:
 
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install
+
+      # Universal build: runs on every Android device.
       - run: ./gradlew assembleRelease --no-daemon
         working-directory: android
+      - name: Rename universal APK
+        id: universal
+        run: |
+          NAME="LogFit-${GITHUB_REF_NAME//\//-}-universal.apk"
+          mv android/app/build/outputs/apk/release/app-release.apk "$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
-      - name: Rename APK
-        id: apk
+      # Smaller build for 64-bit ARM phones (practically every phone since ~2017).
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+        working-directory: android
+      - name: Rename arm64 APK
+        id: arm
         run: |
           NAME="LogFit-${GITHUB_REF_NAME//\//-}.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk "$NAME"
+          mv android/app/build/outputs/apk/release/app-release.apk "$NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.name }}
-          path: ${{ steps.apk.outputs.name }}
+          name: apk
+          path: |
+            ${{ steps.arm.outputs.name }}
+            ${{ steps.universal.outputs.name }}
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
+          ARM: ${{ steps.arm.outputs.name }}
+          UNIVERSAL: ${{ steps.universal.outputs.name }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.name }}" \
+          gh release create "$GITHUB_REF_NAME" "$ARM" "$UNIVERSAL" \
             --title "LogFit $GITHUB_REF_NAME" \
-            --notes "Android APK. Telefona indir, aç ve kur (bilinmeyen kaynaklardan yüklemeye izin vermen gerekebilir)."
+            --notes "Telefonuna $ARM dosyasını indir, aç ve kur (bilinmeyen kaynaklardan yüklemeye izin vermen gerekebilir). Kurulmazsa $UNIVERSAL sürümünü dene."
