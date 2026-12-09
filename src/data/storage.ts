@@ -1,11 +1,11 @@
-import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { LogData, Settings } from './types';
 import { DEFAULT_REMINDER } from '../config';
+import { CLOUD } from '../lib/supabase';
 
-// The web build is a public demo: nothing is persisted, a page reload starts empty.
-// On iOS/Android everything is stored on the device.
-const PERSIST = Platform.OS !== 'web';
+// The published web build is a public demo: nothing is persisted, a page reload starts empty.
+// On iOS/Android (and the local web dev server, which syncs) everything is stored on the device.
+const PERSIST = CLOUD;
 
 const DATA_KEY = 'logfit:data:v1';
 const SETTINGS_KEY = 'logfit:settings:v1';

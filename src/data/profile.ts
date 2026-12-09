@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { supabase } from '../lib/supabase';
@@ -60,7 +61,7 @@ export async function saveMyProfile(
 export async function uploadAvatar(userId: string, localUri: string, previousPath?: string | null): Promise<string> {
   const ref = await ImageManipulator.manipulate(localUri).resize({ width: 256, height: 256 }).renderAsync();
   const out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
-  const bytes = await new File(out.uri).arrayBuffer();
+  const bytes = Platform.OS === 'web' ? await (await fetch(out.uri)).arrayBuffer() : await new File(out.uri).arrayBuffer();
   // New name per upload so cached old images never show up.
   const path = `${userId}/${Date.now()}.jpg`;
   const { error } = await supabase.storage.from('avatars').upload(path, bytes, { contentType: 'image/jpeg' });

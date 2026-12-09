@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { supabase } from './supabase';
@@ -12,6 +13,12 @@ export type Provider = 'google' | 'apple';
  * Returns false if the user closed the browser.
  */
 export async function signInWith(provider: Provider): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    // Full-page redirect; supabase-js reads the returned code on load.
+    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.href.split(/[?#]/)[0] } });
+    if (error) throw error;
+    return true;
+  }
   const redirectTo = Linking.createURL('auth-callback');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
@@ -30,4 +37,10 @@ export async function signInWith(provider: Provider): Promise<boolean> {
   const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
   if (exchangeError) throw exchangeError;
   return true;
+}
+
+/** Dev-only: email + password test account (see .env.local). */
+export async function signInWithPassword(email: string, password: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
 }

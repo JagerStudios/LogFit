@@ -5,7 +5,7 @@ import { Logo } from '../brand/Logo';
 import { Button } from '../ui/Button';
 import { Txt, FONTS } from '../ui/Txt';
 import { useTheme, O } from '../ui/theme';
-import { signInWith, type Provider } from '../lib/auth';
+import { signInWith, signInWithPassword, type Provider } from '../lib/auth';
 import { AUTH_PROVIDERS } from '../config';
 import type { GateState } from '../data/account';
 import { avatarUrl, saveMyProfile, uploadAvatar, USERNAME_RE, UsernameTakenError, type Profile } from '../data/profile';
@@ -83,7 +83,48 @@ function SignIn() {
             {err}
           </Txt>
         )}
+        {__DEV__ ? <DevSignIn /> : null}
       </View>
+    </View>
+  );
+}
+
+/** Only in development builds: sign in with a test account created in the Supabase dashboard. */
+function DevSignIn() {
+  const th = useTheme();
+  const [email, setEmail] = useState(process.env.EXPO_PUBLIC_DEV_EMAIL ?? '');
+  const [password, setPassword] = useState(process.env.EXPO_PUBLIC_DEV_PASSWORD ?? '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const input = { fontFamily: FONTS.regular, fontSize: 15, color: th.fg, borderBottomWidth: 1, borderBottomColor: th.a(O.line), paddingVertical: 8, minHeight: 44 } as const;
+  return (
+    <View style={{ gap: 8, marginTop: 20, padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: th.yellow }}>
+      <Txt size={12} weight="semibold" color={th.yellow}>
+        DEV · test account
+      </Txt>
+      <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" placeholder="email" placeholderTextColor={th.a(O.faint)} style={input} accessibilityLabel="Test email" />
+      <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="password" placeholderTextColor={th.a(O.faint)} style={input} accessibilityLabel="Test password" />
+      <Button
+        label="Sign in (dev)"
+        busy={busy}
+        onPress={async () => {
+          setBusy(true);
+          setErr(null);
+          try {
+            await signInWithPassword(email.trim(), password);
+          } catch (e) {
+            console.error('dev sign-in failed', e);
+            setErr((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      {err && (
+        <Txt size={12} color={th.red} selectable>
+          {err}
+        </Txt>
+      )}
     </View>
   );
 }
