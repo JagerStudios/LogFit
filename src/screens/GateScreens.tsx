@@ -10,7 +10,7 @@ import { AUTH_PROVIDERS, CONSENT_VERSION, LEGAL } from '../config';
 import { IconCheck } from '../ui/Icons';
 import type { GateState } from '../data/account';
 import { avatarUrl, saveConsent, saveMyProfile, uploadAvatar, USERNAME_RE, UsernameTakenError, type Profile } from '../data/profile';
-import { t } from '../i18n';
+import { LANG, t } from '../i18n';
 
 export function GateView({ state }: { state: GateState }) {
   switch (state.kind) {
@@ -225,8 +225,8 @@ function Consent({ userId, profile, done, decline }: { userId: string; profile: 
             ))}
           </View>
           <View style={{ flexDirection: 'row', gap: 16 }}>
-            {link(t.consent.terms, LEGAL.terms)}
-            {link(t.consent.privacy, LEGAL.privacy)}
+            {link(t.consent.terms, LEGAL[LANG].terms)}
+            {link(t.consent.privacy, LEGAL[LANG].privacy)}
           </View>
           <View style={{ gap: 6 }}>
             <Check checked={terms} onToggle={() => setTerms((v) => !v)}>

@@ -90,7 +90,7 @@ export const tr: Strings = {
     usernameHint: '3–20 karakter: a–z, 0–9, _ ve .',
     usernameTaken: 'Bu kullanıcı adı alınmış.',
     birthDate: 'Doğum tarihi',
-    birthHint: 'Bunu sadece sen görürsün.',
+    birthHint: 'Diğer kullanıcılar bunu göremez.',
     day: 'GG',
     month: 'AA',
     year: 'YYYY',

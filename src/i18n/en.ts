@@ -90,7 +90,7 @@ export const en = {
     usernameHint: '3–20 characters: a–z, 0–9, _ and .',
     usernameTaken: 'That username is taken.',
     birthDate: 'Date of birth',
-    birthHint: 'Only you can see this.',
+    birthHint: 'Other users can’t see this.',
     day: 'DD',
     month: 'MM',
     year: 'YYYY',

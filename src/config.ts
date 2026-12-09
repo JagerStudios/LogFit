@@ -32,6 +32,6 @@ export const AUTH_PROVIDERS = { google: true, apple: false } as const;
 /** Bump when the terms, privacy policy or consent text change in a way users must accept again. */
 export const CONSENT_VERSION = 1;
 export const LEGAL = {
-  privacy: 'https://logfit.jagerstudios.com/privacy.html',
-  terms: 'https://logfit.jagerstudios.com/terms.html',
+  en: { privacy: 'https://logfit.jagerstudios.com/privacy.html', terms: 'https://logfit.jagerstudios.com/terms.html' },
+  tr: { privacy: 'https://logfit.jagerstudios.com/tr/privacy.html', terms: 'https://logfit.jagerstudios.com/tr/terms.html' },
 } as const;
