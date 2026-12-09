@@ -1,8 +1,9 @@
-name: Deploy web demo to GitHub Pages
+name: Deploy admin panel to GitHub Pages
 
 on:
   push:
     branches: [main]
+    paths: [public/admin/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -19,17 +20,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx expo export --platform web --output-dir dist
-      # SPA fallback + disable Jekyll so _expo/ is served.
-      - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
+      # Static files only; the panel lives at the root of admin.jagerstudios.com.
+      - run: mkdir -p site && cp -R public/admin/. site/ && touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
 
   deploy:
     needs: build
