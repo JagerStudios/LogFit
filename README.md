@@ -6,7 +6,7 @@
 
 <p align="center">Kilo, kalori, adım ve sporu günlük takip eden minimalist mobil uygulama.</p>
 
-<p align="center"><a href="https://logfit.jagerstudios.com"><b>Tarayıcıda dene</b></a> · <a href="https://github.com/kaanklcrsln/LogFit/releases/latest"><b>APK indir</b></a></p>
+<p align="center"><a href="https://logfit.jagerstudios.com"><b>Tarayıcıda dene</b></a> · <a href="https://github.com/JagerStudios/LogFit/releases/latest"><b>APK indir</b></a></p>
 
 ## Özellikler
 
@@ -29,7 +29,7 @@ npx expo start --web  # tarayıcıda aç
 
 ## Android APK
 
-**İndir:** [Releases](https://github.com/kaanklcrsln/LogFit/releases/latest) → `LogFit-vX.Y.Z.apk` (kurulmazsa `-universal` olanı)
+**İndir:** [Releases](https://github.com/JagerStudios/LogFit/releases/latest) → `LogFit-vX.Y.Z.apk` (kurulmazsa `-universal` olanı)
 
 Yeni sürüm: `git tag v1.0.1 && git push --tags` → APK otomatik derlenip release'e eklenir.
 
