@@ -109,6 +109,8 @@ function Root() {
   const pager = useRef<ScrollViewInstance>(null);
   const friends = useFriends();
   const [index, setIndex] = useState(TODAY);
+  // Page a tab tap is scrolling to; scroll events don't move the highlight until it arrives.
+  const target = useRef<number | null>(null);
   // Today renders at once; Calendar right after first paint; the rest on first visit.
   const [mounted, setMounted] = useState<Record<TabKey, boolean>>({ logs: false, calendar: false, today: true, profile: false, stats: false });
   const mount = useCallback((k: TabKey | undefined) => k && setMounted((m) => (m[k] ? m : { ...m, [k]: true })), []);
@@ -142,6 +144,7 @@ function Root() {
       const i = TABS.indexOf(tab);
       mount(tab);
       setIndex(i);
+      target.current = i;
       pager.current?.scrollTo({ x: i * width, animated: dur(1) > 0 });
     },
     [width, mount],
@@ -158,6 +161,10 @@ function Root() {
     // Mount whichever pages are coming into view.
     mount(TABS[Math.floor(x / width)]);
     mount(TABS[Math.ceil(x / width)]);
+    if (target.current !== null) {
+      if (Math.abs(x - target.current * width) < 1) target.current = null;
+      return;
+    }
     const i = Math.round(x / width);
     if (i !== index && Math.abs(x - i * width) < width * 0.1) setIndex(i);
   };
@@ -221,6 +228,7 @@ function Root() {
             keyboardShouldPersistTaps="handled"
             contentOffset={{ x: width * TODAY, y: 0 }}
             onScroll={onScroll}
+            onScrollBeginDrag={() => (target.current = null)}
             scrollEventThrottle={32}
             style={{ flex: 1 }}
           >

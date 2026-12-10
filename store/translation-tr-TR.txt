@@ -1,0 +1,36 @@
+Language: Turkish (tr-TR)
+
+App name:
+LogFit
+
+Short description:
+Kilo, kalori, adım ve sporunu günde on saniyede kaydet. Arkadaşlarınla paylaş.
+
+Full description:
+LogFit, önemli dört sayı için sade bir günlük: kilo, kalori, adım ve spor. Aç, bugünün sayılarını yaz, kapat. On saniye.
+
+BUGÜN
+Bugünün kilosunu, kalorisini, adımını ve sporunu tek ekranda gir. Renkler günün nasıl geçtiğini bir bakışta gösterir: yolundaysan yeşil, kalori fazla ya da adım az olduğunda kırmızı.
+
+TAKVİM
+Yılın her günü tek bir tabloda. Kaydettiğini görmek ya da düzeltmek için herhangi bir güne dokun.
+
+İSTATİSTİK
+Ay ay kilo eğilimin, ortalama kalorin ve adımların.
+
+ARKADAŞLAR VE KAYITLAR
+Arkadaşlarını kullanıcı adıyla ekle. İstekler kabul edilmeden geçerli olmaz; günlerini yalnızca onayladığın kişiler görür. Kayıtlar sekmesi arkadaşlarının günlerini geldikçe gösterir, beğenebilirsin.
+
+VARSAYILAN OLARAK GİZLİ
+- Kayıtlarını yalnızca sen ve kabul ettiğin arkadaşların görür.
+- Instagram kullanıcı adını eklersen yalnızca arkadaşların görür.
+- Reklam yok, takip yok, analitik yok.
+- Tüm verilerini istediğin zaman JSON ya da CSV olarak dışa aktar.
+- Hesabını uygulamadan sil; her şey hemen kaldırılır.
+
+GÜNLÜK HATIRLATMA
+Her akşam tek bir sessiz hatırlatma; o gün zaten kayıt girdiysen atlanır.
+
+Google ile giriş. Türkçe ve İngilizce.
+
+Jager Studios tarafından geliştirildi. Gizlilik politikası: https://logfit.jagerstudios.com/tr/privacy.html
