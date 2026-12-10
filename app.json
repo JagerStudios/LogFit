@@ -3,17 +3,17 @@
     "name": "LogFit",
     "slug": "logfit",
     "scheme": "logfit",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#FFFAFA",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.logfit.mobile"
+      "bundleIdentifier": "com.jagerstudios.logfit"
     },
     "android": {
-      "package": "app.logfit.mobile",
+      "package": "com.jagerstudios.logfit",
       "adaptiveIcon": {
         "backgroundColor": "#0C0C0C",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -21,7 +21,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 3
+      "versionCode": 4
     },
     "web": {
       "name": "LogFit",
