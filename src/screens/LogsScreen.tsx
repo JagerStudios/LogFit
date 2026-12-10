@@ -3,7 +3,8 @@ import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, View 
 import { useAccount } from '../data/account';
 import { useFriends } from '../data/friends';
 import { fetchFeed, setLike, type FeedItem } from '../data/social';
-import { GOALS } from '../config';
+import type { Goals } from '../data/types';
+import { useStore } from '../data/store';
 import { Button } from '../ui/Button';
 import { IconHeart } from '../ui/Icons';
 import { Txt } from '../ui/Txt';
@@ -23,11 +24,11 @@ const stamp = (iso: string) => {
 };
 
 /** The day's values as log tokens; kcal and steps coloured by the goals. */
-function tokens(it: FeedItem, th: ReturnType<typeof useTheme>) {
+function tokens(it: FeedItem, th: ReturnType<typeof useTheme>, g: Goals) {
   const out: { text: string; color?: string }[] = [];
   if (it.weightKg != null) out.push({ text: `${fmtWeight(it.weightKg).replace('.', DECIMAL_SEP)}kg` });
-  if (it.kcal != null) out.push({ text: `${fmtInt(it.kcal)}kcal`, color: it.kcal > GOALS.kcalMax ? th.red : th.green });
-  if (it.steps != null) out.push({ text: `${fmtInt(it.steps)} ${t.units.steps}`, color: it.steps < GOALS.stepsMin ? th.red : th.green });
+  if (it.kcal != null) out.push({ text: `${fmtInt(it.kcal)}kcal`, color: it.kcal > g.kcalMax ? th.red : th.green });
+  if (it.steps != null) out.push({ text: `${fmtInt(it.steps)} ${t.units.steps}`, color: it.steps < g.stepsMin ? th.red : th.green });
   if (it.sport === 'weights' || it.sport === 'other') {
     const name = it.sport === 'weights' ? t.today.sportWeights : it.sportName || t.today.sportOther;
     out.push({ text: `${name.toLowerCase()}${it.sportMinutes ? `·${it.sportMinutes}${t.units.min}` : ''}` });
@@ -169,7 +170,8 @@ export function LogsScreen({ active }: { active: boolean }) {
 
 const LogLine = memo(function LogLine({ it, mine, onLike }: { it: FeedItem; mine: boolean; onLike: (it: FeedItem) => void }) {
   const th = useTheme();
-  const toks = tokens(it, th);
+  const { settings } = useStore();
+  const toks = tokens(it, th, settings.goals);
   const who = `@${it.username ?? '?'}`;
   const summary = toks.map((x) => x.text).join(', ');
   return (

@@ -13,7 +13,6 @@ import { Txt, FONTS } from '../ui/Txt';
 import { useTheme, O } from '../ui/theme';
 import { Onboarding } from './GateScreens';
 import { YearGrid } from './CalendarScreen';
-import { GOALS } from '../config';
 import { todayKey, type DayKey } from '../lib/date';
 import { DECIMAL_SEP, fmtDelta, fmtInt, fmtWeight } from '../lib/format';
 import { weekRange, weekStats, type WeekStats } from '../lib/week';
@@ -212,6 +211,7 @@ function PersonRow({ p, children }: { p: PublicProfile; children?: React.ReactNo
 /** Steps, weight change, average kcal and workout days for everyone, best steps first. */
 function WeekTable({ rows }: { rows: { p: PublicProfile; me: boolean; s: WeekStats }[] }) {
   const th = useTheme();
+  const { goals } = useStore().settings;
   const cols = t.profile.weekCols;
   const cell = { width: 64, textAlign: 'right' as const };
   return (
@@ -240,13 +240,13 @@ function WeekTable({ rows }: { rows: { p: PublicProfile; me: boolean; s: WeekSta
             <Txt size={14} weight={me ? 'semibold' : 'regular'} style={{ flex: 1 }} numberOfLines={1}>
               {name}
             </Txt>
-            <Txt size={13} num style={cell} color={s.steps != null && s.steps / s.stepDays < GOALS.stepsMin ? th.red : undefined}>
+            <Txt size={13} num style={cell} color={s.steps != null && s.steps / s.stepDays < goals.stepsMin ? th.red : undefined}>
               {s.steps != null ? fmtInt(s.steps) : '—'}
             </Txt>
             <Txt size={13} num style={cell} color={w == null || w === 0 ? undefined : w < 0 ? th.green : th.red}>
               {w != null ? fmtDelta(w) : '—'}
             </Txt>
-            <Txt size={13} num style={cell} color={s.avgKcal == null ? undefined : s.avgKcal > GOALS.kcalMax ? th.red : th.green}>
+            <Txt size={13} num style={cell} color={s.avgKcal == null ? undefined : s.avgKcal > goals.kcalMax ? th.red : th.green}>
               {s.avgKcal != null ? fmtInt(s.avgKcal) : '—'}
             </Txt>
             <Txt size={13} num style={cell}>

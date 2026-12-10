@@ -9,7 +9,7 @@ import { useStore } from '../data/store';
 import type { DayEntry, SportType } from '../data/types';
 import type { DayKey } from '../lib/date';
 import { kcalTone, stepsTone } from '../lib/tone';
-import { GOALS, PLAUSIBLE } from '../config';
+import { PLAUSIBLE } from '../config';
 import { fmtInt } from '../lib/format';
 import { t } from '../i18n';
 
@@ -23,7 +23,8 @@ export const EntryForm = forwardRef<EntryFormHandle, { date: DayKey; compact?: b
   ref,
 ) {
   const th = useTheme();
-  const { data, updateEntry, deleteEntry, sportNames } = useStore();
+  const { data, updateEntry, deleteEntry, sportNames, settings } = useStore();
+  const goals = settings.goals;
   const e: DayEntry = data.entries[date] ?? { date };
   const [saved, setSaved] = useState(0);
   const kcalRef = useRef<TextInputInstance>(null);
@@ -69,10 +70,10 @@ export const EntryForm = forwardRef<EntryFormHandle, { date: DayKey; compact?: b
         label={t.today.kcal}
         unit={t.units.kcal}
         value={e.kcal}
-        tone={kcalTone(th)}
+        tone={kcalTone(th, goals)}
         plausible={PLAUSIBLE.kcal}
         size={size}
-        hint={compact ? undefined : `≤ ${fmtInt(GOALS.kcalMax)}`}
+        hint={compact ? undefined : `≤ ${fmtInt(goals.kcalMax)}`}
         onCommit={(v) => save({ kcal: v })}
       />
       <NumberField
@@ -80,10 +81,10 @@ export const EntryForm = forwardRef<EntryFormHandle, { date: DayKey; compact?: b
         label={t.today.steps}
         unit={t.units.steps}
         value={e.steps}
-        tone={stepsTone(th)}
+        tone={stepsTone(th, goals)}
         plausible={PLAUSIBLE.steps}
         size={size}
-        hint={compact ? undefined : `≥ ${fmtInt(GOALS.stepsMin)}`}
+        hint={compact ? undefined : `≥ ${fmtInt(goals.stepsMin)}`}
         onCommit={(v) => save({ steps: v })}
       />
       <View style={{ paddingTop: 12, gap: 10 }}>

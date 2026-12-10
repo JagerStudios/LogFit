@@ -26,6 +26,13 @@ export interface Settings {
   weightUnit: WeightUnit;
   reminder: { enabled: boolean; hour: number; minute: number };
   notifAsked: boolean;
+  /** Calories above kcalMax and steps below stepsMin are shown in red. */
+  goals: Goals;
+}
+
+export interface Goals {
+  kcalMax: number;
+  stepsMin: number;
 }
 
 export const isLogged = (e?: DayEntry) =>

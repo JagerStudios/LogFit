@@ -13,7 +13,7 @@ import { t } from '../i18n';
 
 export function StatsScreen() {
   const th = useTheme();
-  const { data, weights } = useStore();
+  const { data, weights, settings } = useStore();
   const { width: W } = useWindowDimensions();
   const chartW = Math.min(W, 640) - 48;
   const now = fromKey(todayKey());
@@ -122,7 +122,7 @@ export function StatsScreen() {
               unit={t.units.kcal}
               stat={month.kcalStat}
               values={month.kcal}
-              tone={kcalTone(th)}
+              tone={kcalTone(th, settings.goals)}
               chartW={chartW}
               lastIdx={lastIdx}
               todayIdx={todayIdx}
@@ -136,7 +136,7 @@ export function StatsScreen() {
               unit={t.units.steps}
               stat={month.stepsStat}
               values={month.steps}
-              tone={stepsTone(th)}
+              tone={stepsTone(th, settings.goals)}
               chartW={chartW}
               lastIdx={lastIdx}
               todayIdx={todayIdx}

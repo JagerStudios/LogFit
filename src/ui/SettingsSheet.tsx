@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../data/store';
-import type { DayEntry, ThemeMode } from '../data/types';
+import type { DayEntry, Goals, ThemeMode } from '../data/types';
 import { Segmented } from './Segmented';
 import { Txt } from './Txt';
 import { useTheme, O } from './theme';
@@ -14,6 +14,8 @@ import Constants from 'expo-constants';
 import { useAccount } from '../data/account';
 import { avatarUrl } from '../data/profile';
 import { t } from '../i18n';
+import { GOAL_RANGE } from '../config';
+import { fmtInt } from '../lib/format';
 
 const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
 
@@ -86,6 +88,14 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
           </View>
 
           <View style={{ gap: 6 }}>
+            <Txt size={13} weight="medium" opacity={O.muted}>
+              {t.settings.goals}
+            </Txt>
+            <GoalRow k="kcalMax" label={t.settings.kcalGoal} prefix="≤ " unit={t.units.kcal} />
+            <GoalRow k="stepsMin" label={t.settings.stepsGoal} prefix="≥ " unit={t.units.steps} />
+          </View>
+
+          <View style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
               <Txt size={15}>{t.settings.reminder}</Txt>
               <Switch
@@ -140,6 +150,27 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
         </ScrollView>
       </View>
     </Modal>
+  );
+}
+
+function GoalRow({ k, label, prefix, unit }: { k: keyof Goals; label: string; prefix: string; unit: string }) {
+  const { settings, updateSettings } = useStore();
+  const { min, max, step } = GOAL_RANGE[k];
+  const v = settings.goals[k];
+  const set = (d: number) => updateSettings({ goals: { ...settings.goals, [k]: Math.min(max, Math.max(min, Math.round((v + d) / step) * step)) } });
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Txt size={15} opacity={O.muted}>
+        {label}
+      </Txt>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Stepper label={`${label}: ${t.settings.less}`} text="−" onPress={() => set(-step)} disabled={v <= min} />
+        <Txt size={17} weight="light" num style={{ width: 96, textAlign: 'center' }} accessibilityLiveRegion="polite" accessibilityLabel={`${label} ${prefix}${fmtInt(v)} ${unit}`}>
+          {`${prefix}${fmtInt(v)}`}
+        </Txt>
+        <Stepper label={`${label}: ${t.settings.more}`} text="+" onPress={() => set(step)} disabled={v >= max} />
+      </View>
+    </View>
   );
 }
 

@@ -1,9 +1,16 @@
 // Thresholds that decide the accent colours. Green = on target, red = off target.
+/** Default goals; users change them in Settings. */
 export const GOALS = {
   /** Daily calories above this are shown in red. */
   kcalMax: 2000,
   /** Daily steps below this are shown in red. */
   stepsMin: 5000,
+} as const;
+
+/** Goal ranges and step sizes for the Settings steppers. */
+export const GOAL_RANGE = {
+  kcalMax: { min: 1000, max: 6000, step: 100 },
+  stepsMin: { min: 1000, max: 40000, step: 500 },
 } as const;
 
 /** Values outside these ranges show a (non-blocking) yellow warning. */

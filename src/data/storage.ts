@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { LogData, Settings } from './types';
-import { DEFAULT_REMINDER } from '../config';
+import { DEFAULT_REMINDER, GOALS } from '../config';
 import { CLOUD } from '../lib/supabase';
 
 // The published web build is a public demo: nothing is persisted, a page reload starts empty.
@@ -16,13 +16,16 @@ export const defaultSettings = (): Settings => ({
   weightUnit: 'kg',
   reminder: { ...DEFAULT_REMINDER },
   notifAsked: false,
+  goals: { ...GOALS },
 });
 
 export async function loadAll(): Promise<{ data: LogData; settings: Settings }> {
   if (!PERSIST) return { data: emptyData(), settings: defaultSettings() };
   const [[, d], [, s]] = await AsyncStorage.multiGet([DATA_KEY, SETTINGS_KEY]);
   const data = d ? (JSON.parse(d) as LogData) : emptyData();
-  const settings = { ...defaultSettings(), ...(s ? (JSON.parse(s) as Partial<Settings>) : {}) };
+  const saved = s ? (JSON.parse(s) as Partial<Settings>) : {};
+  const defaults = defaultSettings();
+  const settings = { ...defaults, ...saved, goals: { ...defaults.goals, ...saved.goals } };
   return { data, settings };
 }
 
