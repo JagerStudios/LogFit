@@ -45,6 +45,20 @@ export async function loadActive(): Promise<ActiveWalk | null> {
   return active;
 }
 
+/**
+ * Re-reads the recording from storage. The location task may run in a separate JS context
+ * (Android can start it headless), whose points this screen would otherwise not see until
+ * the walk ends.
+ */
+export async function syncActive() {
+  const s = await AsyncStorage.getItem(ACTIVE_KEY);
+  const disk = s ? (JSON.parse(s) as ActiveWalk) : null;
+  if (disk && active && disk.start === active.start && disk.points.length > active.points.length) {
+    active = disk;
+    emit();
+  }
+}
+
 export async function setActive(w: ActiveWalk | null) {
   active = w;
   if (w) await AsyncStorage.setItem(ACTIVE_KEY, JSON.stringify(w));

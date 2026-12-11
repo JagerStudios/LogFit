@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
-import { loadActive, metres, onActiveWalk, setActive, WALK_TASK, walkSupported, type ActiveWalk, type WalkPoint } from '../lib/walkTask';
+import { loadActive, metres, onActiveWalk, setActive, syncActive, WALK_TASK, walkSupported, type ActiveWalk, type WalkPoint } from '../lib/walkTask';
 import { readDailySteps } from '../lib/stepCounter';
 import { toKey } from '../lib/date';
 import { t } from '../i18n';
@@ -137,6 +137,14 @@ export function useWalks(countSteps: boolean) {
     })();
     return off;
   }, []);
+
+  // While recording, also pick up points written by the location task from storage.
+  const recording = !!active;
+  useEffect(() => {
+    if (!recording) return;
+    const id = setInterval(() => syncActive().catch((e) => console.error('sync walk failed', e)), 3000);
+    return () => clearInterval(id);
+  }, [recording]);
 
   /** `here` is the latest on-screen position: if it is fresh it becomes the first point at once. */
   const start = useCallback(async (here?: Location.LocationObject | null, onGranted?: () => void) => {

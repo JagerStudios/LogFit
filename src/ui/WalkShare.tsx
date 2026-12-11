@@ -17,12 +17,15 @@ import { t } from '../i18n';
 
 type Mode = 'sticker' | 'photo';
 
-// Artwork is laid out at this logical size and exported at 1080 px wide.
+// Artwork is laid out at this logical size and exported as a 1080x1920 Instagram story.
 const W = 360;
 const SIZE: Record<Mode, { h: number; out: [number, number] }> = {
-  sticker: { h: 460, out: [1080, 1380] },
+  sticker: { h: 640, out: [1080, 1920] },
   photo: { h: 640, out: [1080, 1920] },
 };
+// Route box: small enough to leave the story's photo or background visible around it.
+const ROUTE_W = 196;
+const ROUTE_H = 210;
 const WHITE = '#FFFAFA';
 const SHADOW = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } };
 
@@ -55,8 +58,7 @@ function project(lines: [number, number][][], w: number, h: number): string[] {
 /** The shareable artwork: route pattern, time, distance, and the LogFit mark in a corner. */
 function Art({ mode, walks, photo }: { mode: Mode; walks: Walk[]; photo: string | null }) {
   const h = SIZE[mode].h;
-  const routeH = mode === 'photo' ? 300 : 250;
-  const lines = useMemo(() => project(walks.map((w) => w.line), W - 80, routeH - 20), [walks, routeH]);
+  const lines = useMemo(() => project(walks.map((w) => w.line), ROUTE_W, ROUTE_H - 14), [walks]);
   const dist = walks.reduce((s, w) => s + w.distance, 0);
   const time = walks.reduce((s, w) => s + (w.end - w.start), 0);
   const many = lines.length > 1;
@@ -66,30 +68,30 @@ function Art({ mode, walks, photo }: { mode: Mode; walks: Walk[]; photo: string 
       {mode === 'photo' && photo && <Image source={{ uri: photo }} style={{ position: 'absolute', width: W, height: h }} resizeMode="cover" />}
       {mode === 'photo' && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.55, backgroundColor: 'rgba(0,0,0,0.28)' }} />}
 
-      <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 40, paddingTop: mode === 'photo' ? 60 : 24 }}>
-        <Svg width={W - 80} height={routeH} viewBox={`0 -10 ${W - 80} ${routeH}`}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 40 }}>
+        <Svg width={ROUTE_W} height={ROUTE_H} viewBox={`0 -7 ${ROUTE_W} ${ROUTE_H}`}>
           {lines.map((pts, i) => (
-            <Polyline key={`s${i}`} points={pts} fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth={many ? 5 : 7} strokeLinecap="round" strokeLinejoin="round" />
+            <Polyline key={`s${i}`} points={pts} fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth={many ? 3.5 : 5} strokeLinecap="round" strokeLinejoin="round" />
           ))}
           {lines.map((pts, i) => (
-            <Polyline key={i} points={pts} fill="none" stroke={WHITE} strokeOpacity={many ? 0.7 : 1} strokeWidth={many ? 2.5 : 4} strokeLinecap="round" strokeLinejoin="round" />
+            <Polyline key={i} points={pts} fill="none" stroke={WHITE} strokeOpacity={many ? 0.7 : 1} strokeWidth={many ? 1.75 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
           ))}
         </Svg>
 
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 36, marginTop: 18 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12 }}>
           <View style={{ alignItems: 'center' }}>
-            <Txt size={44} weight="light" num color={WHITE} style={SHADOW}>
+            <Txt size={22} weight="light" num color={WHITE} style={SHADOW}>
               {km(dist)}
             </Txt>
-            <Txt size={14} color={WHITE} style={[SHADOW, { opacity: 0.8 }]}>
+            <Txt size={7} color={WHITE} style={[SHADOW, { opacity: 0.8 }]}>
               {t.walk.distance}
             </Txt>
           </View>
           <View style={{ alignItems: 'center' }}>
-            <Txt size={44} weight="light" num color={WHITE} style={SHADOW}>
+            <Txt size={22} weight="light" num color={WHITE} style={SHADOW}>
               {duration(time)}
             </Txt>
-            <Txt size={14} color={WHITE} style={[SHADOW, { opacity: 0.8 }]}>
+            <Txt size={7} color={WHITE} style={[SHADOW, { opacity: 0.8 }]}>
               {t.walk.time}
             </Txt>
           </View>
@@ -108,7 +110,7 @@ function Art({ mode, walks, photo }: { mode: Mode; walks: Walk[]; photo: string 
 export function WalkShareSheet({ walks, onClose }: { walks: Walk[] | null; onClose: () => void }) {
   const th = useTheme();
   const { width } = useWindowDimensions();
-  const [mode, setMode] = useState<Mode>('sticker');
+  const [mode, setMode] = useState<Mode>('photo');
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -119,9 +121,20 @@ export function WalkShareSheet({ walks, onClose }: { walks: Walk[] | null; onClo
   const h = SIZE[mode].h;
   const scale = Math.min(1, (width - 48) / W, 360 / h);
 
-  const pick = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [9, 16], quality: 0.9 });
-    if (!res.canceled && res.assets[0]) setPhoto(res.assets[0].uri);
+  const pick = async (camera: boolean) => {
+    setErr(null);
+    try {
+      if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        setErr(t.walk.cameraDenied);
+        return;
+      }
+      const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [9, 16], quality: 0.9 };
+      const res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+      if (!res.canceled && res.assets[0]) setPhoto(res.assets[0].uri);
+    } catch (e) {
+      console.error('walk photo failed', e);
+      setErr(`${t.walk.shareFailed} ${(e as Error).message}`);
+    }
   };
 
   const mime = mode === 'photo' ? 'image/jpeg' : 'image/png';
@@ -186,11 +199,20 @@ export function WalkShareSheet({ walks, onClose }: { walks: Walk[] | null; onClo
             {mode === 'sticker' ? t.walk.stickerHint : t.walk.photoHint}
           </Txt>
           {mode === 'photo' && (
-            <Pressable onPress={pick} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-              <Txt size={15} weight="medium" style={{ textDecorationLine: 'underline' }}>
-                {photo ? t.walk.changePhoto : t.walk.pickPhoto}
-              </Txt>
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 20 }}>
+              {Platform.OS !== 'web' && (
+                <Pressable onPress={() => pick(true)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Txt size={15} weight="medium" style={{ textDecorationLine: 'underline' }}>
+                    {t.walk.takePhoto}
+                  </Txt>
+                </Pressable>
+              )}
+              <Pressable onPress={() => pick(false)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Txt size={15} weight="medium" style={{ textDecorationLine: 'underline' }}>
+                  {t.walk.pickPhoto}
+                </Txt>
+              </Pressable>
+            </View>
           )}
           {err && (
             <Txt size={13} color={th.red} selectable>

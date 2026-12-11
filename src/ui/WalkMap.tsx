@@ -55,18 +55,22 @@ export function WalkMap({ walks, live, selected, me }: WalkMapProps) {
     [walks, selected],
   );
 
+  // The walk being recorded: a yellow trail behind a yellow dot. Line and dot use separate
+  // sources (no geometry-type filters), so the trail draws as soon as there are two points.
   const liveLine = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
-      features:
-        live && live.length
-          ? [
-              ...(live.length > 1 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: live } }] : []),
-              { type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: live[live.length - 1] } },
-            ]
-          : [],
+      features: live && live.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: live } }] : [],
     }),
     [live],
+  );
+  const liveHead = live?.[live.length - 1] ?? (live ? me : null);
+  const liveDot = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: liveHead ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: liveHead } }] : [],
+    }),
+    [liveHead],
   );
 
   const meDot = useMemo<GeoJSON.FeatureCollection>(
@@ -79,7 +83,7 @@ export function WalkMap({ walks, live, selected, me }: WalkMapProps) {
 
   // Camera, in order of priority: follow a walk being recorded; frame a selected walk;
   // otherwise fly from the world view down to the phone once (or to all walks without location).
-  const head = live?.[live.length - 1] ?? (live ? me : null);
+  const head = liveHead;
   const flown = useRef(false);
   const selFrame = selected ? bounds(walks.filter((w) => w.id === selected).map((w) => w.line)) : null;
   const allFrame = bounds(walks.map((w) => w.line));
@@ -133,9 +137,11 @@ export function WalkMap({ walks, live, selected, me }: WalkMapProps) {
         <Layer id="me-halo" type="circle" style={{ circleColor: DARK.fg, circleOpacity: 0.18, circleRadius: 14 }} />
         <Layer id="me-dot" type="circle" style={{ circleColor: DARK.fg, circleRadius: 6, circleStrokeColor: DARK.bg, circleStrokeWidth: 2 }} />
       </GeoJSONSource>
-      <GeoJSONSource id="live" data={liveLine}>
-        <Layer id="live-line" type="line" filter={['==', ['geometry-type'], 'LineString']} style={{ lineColor: DARK.yellow, lineWidth: 4, lineCap: 'round', lineJoin: 'round' }} />
-        <Layer id="live-dot" type="circle" filter={['==', ['geometry-type'], 'Point']} style={{ circleColor: DARK.yellow, circleRadius: 6, circleStrokeColor: DARK.bg, circleStrokeWidth: 2 }} />
+      <GeoJSONSource id="trail" data={liveLine}>
+        <Layer id="live-line" type="line" style={{ lineColor: DARK.yellow, lineWidth: 4, lineCap: 'round', lineJoin: 'round' }} />
+      </GeoJSONSource>
+      <GeoJSONSource id="trail-head" data={liveDot}>
+        <Layer id="live-dot" type="circle" style={{ circleColor: DARK.yellow, circleRadius: 6, circleStrokeColor: DARK.bg, circleStrokeWidth: 2 }} />
       </GeoJSONSource>
     </Map>
   );
