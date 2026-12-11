@@ -182,6 +182,7 @@ export const tr: Strings = {
     requested: 'İstek gönderildi',
     cancelRequest: 'İptal',
     isFriend: 'Arkadaş',
+    locked: 'Arkadaş olduğunuzda kilosunu, adımlarını ve kayıtlarını görebilirsin.',
     sent: 'Gönderilen istekler',
     everyone: "LogFit'teki kişiler",
     calendar: 'Takvim',

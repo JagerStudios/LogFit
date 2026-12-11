@@ -182,6 +182,7 @@ export const en = {
     requested: 'Requested',
     cancelRequest: 'Cancel',
     isFriend: 'Friend',
+    locked: 'Once you are friends you can see their weight, steps and logs.',
     sent: 'Sent requests',
     everyone: 'People on LogFit',
     calendar: 'Calendar',

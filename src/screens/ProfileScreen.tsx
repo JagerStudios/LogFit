@@ -214,15 +214,44 @@ function Section({ title, accent, children }: { title: string; accent?: boolean;
   );
 }
 
-function PersonRow({ p, children }: { p: PublicProfile; children?: React.ReactNode }) {
+function PersonRow({ p, onPress, children }: { p: PublicProfile; onPress?: () => void; children?: React.ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
-      <Avatar path={p.avatarPath} name={p.username} size={40} />
-      <Txt size={15} weight="medium" style={{ flex: 1 }} numberOfLines={1}>
-        @{p.username ?? '?'}
-      </Txt>
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}
+      >
+        <Avatar path={p.avatarPath} name={p.username} size={40} />
+        <Txt size={15} weight="medium" style={{ flex: 1 }} numberOfLines={1}>
+          @{p.username ?? '?'}
+        </Txt>
+      </Pressable>
       {children}
     </View>
+  );
+}
+
+/** Add / cancel / accept / "Friend", depending on where the two of you stand. */
+function RelationButton({ id, onError }: { id: string; onError: (msg: string) => void }) {
+  const friends = useFriends()!;
+  const r = friends.list.find((f) => f.other.id === id)?.relation;
+  const run = (p: Promise<void>) =>
+    p.catch((e) => {
+      console.error('friend action failed', e);
+      onError(`${t.profile.failed} ${(e as Error).message}`);
+    });
+  return r === 'friend' ? (
+    <Txt size={13} opacity={O.faint}>
+      {t.profile.isFriend}
+    </Txt>
+  ) : r === 'outgoing' ? (
+    <SmallButton label={t.profile.cancelRequest} onPress={() => run(friends.remove(id))} />
+  ) : r === 'incoming' ? (
+    <SmallButton primary label={t.profile.accept} onPress={() => run(friends.accept(id))} />
+  ) : (
+    <SmallButton primary label={t.profile.add} onPress={() => run(friends.add(id))} />
   );
 }
 
@@ -288,6 +317,7 @@ function AddFriendSheet({ visible, onClose }: { visible: boolean; onClose: () =>
   const seq = useRef(0);
   const [people, setPeople] = useState<(PublicProfile & { createdAt: string })[] | null>(null);
   const [more, setMore] = useState(false);
+  const [peek, setPeek] = useState<PublicProfile | null>(null);
 
   useEffect(() => {
     if (!visible) {
@@ -339,32 +369,11 @@ function AddFriendSheet({ visible, onClose }: { visible: boolean; onClose: () =>
     return () => clearTimeout(id);
   }, [q, friends.me]);
 
-  const relation = (id: string) => friends.list.find((f) => f.other.id === id)?.relation;
-  const run = (p: Promise<void>) => {
-    setErr(null);
-    p.catch((e) => {
-      console.error('friend action failed', e);
-      setErr(`${t.profile.failed} ${(e as Error).message}`);
-    });
-  };
-  const personRow = (p: PublicProfile) => {
-    const r = relation(p.id);
-    return (
-      <PersonRow key={p.id} p={p}>
-        {r === 'friend' ? (
-          <Txt size={13} opacity={O.faint}>
-            {t.profile.isFriend}
-          </Txt>
-        ) : r === 'outgoing' ? (
-          <SmallButton label={t.profile.cancelRequest} onPress={() => run(friends.remove(p.id))} />
-        ) : r === 'incoming' ? (
-          <SmallButton primary label={t.profile.accept} onPress={() => run(friends.accept(p.id))} />
-        ) : (
-          <SmallButton primary label={t.profile.add} onPress={() => run(friends.add(p.id))} />
-        )}
-      </PersonRow>
-    );
-  };
+  const personRow = (p: PublicProfile) => (
+    <PersonRow key={p.id} p={p} onPress={() => setPeek(p)}>
+      <RelationButton id={p.id} onError={setErr} />
+    </PersonRow>
+  );
 
   return (
     <Sheet visible={visible} onClose={onClose} title={t.profile.addFriend} tall>
@@ -411,12 +420,13 @@ function AddFriendSheet({ visible, onClose }: { visible: boolean; onClose: () =>
       {friends.outgoing.length > 0 && (
         <Section title={t.profile.sent}>
           {friends.outgoing.map((f) => (
-            <PersonRow key={f.other.id} p={f.other}>
-              <SmallButton label={t.profile.cancelRequest} onPress={() => run(friends.remove(f.other.id))} />
+            <PersonRow key={f.other.id} p={f.other} onPress={() => setPeek(f.other)}>
+              <RelationButton id={f.other.id} onError={setErr} />
             </PersonRow>
           ))}
         </Section>
       )}
+      <FriendSheet person={peek} onClose={() => setPeek(null)} />
     </Sheet>
   );
 }
@@ -429,16 +439,20 @@ function FriendSheet({ person, onClose }: { person: PublicProfile | null; onClos
   const [latest, setLatest] = useState<{ date: DayKey; kg: number } | null>(null);
   const [selected, setSelected] = useState<DayKey | null>(null);
   const [armed, setArmed] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const today = todayKey();
   const year = Number(today.slice(0, 4));
   const { from, to } = weekRange(today);
+  // Anyone can open a profile from search; weight, steps and logs only load for friends.
+  const isFriend = !!person && friends.list.some((f) => f.other.id === person.id && f.relation === 'friend');
 
   useEffect(() => {
     setEntries(null);
     setLatest(null);
     setSelected(null);
     setArmed(false);
-    if (!person) return;
+    setErr(null);
+    if (!person || !isFriend) return;
     let cancelled = false;
     Promise.all([fetchEntries([person.id], `${year}-01-01`, `${year}-12-31`), fetchLatestWeight(person.id)]).then(
       ([byUser, w]) => {
@@ -454,7 +468,7 @@ function FriendSheet({ person, onClose }: { person: PublicProfile | null; onClos
     return () => {
       cancelled = true;
     };
-  }, [person, year]);
+  }, [person, year, isFriend]);
 
   useEffect(() => {
     if (!armed) return;
@@ -467,7 +481,28 @@ function FriendSheet({ person, onClose }: { person: PublicProfile | null; onClos
 
   return (
     <Sheet visible={!!person} onClose={onClose} title={person ? `@${person.username ?? '?'}` : ''} tall>
-      {person && (
+      {person && !isFriend && (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+            <Avatar path={person.avatarPath} name={person.username} size={64} />
+            <Txt size={20} weight="medium" style={{ flex: 1 }} numberOfLines={1}>
+              @{person.username ?? '?'}
+            </Txt>
+          </View>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <RelationButton id={person.id} onError={setErr} />
+          </View>
+          {err && (
+            <Txt size={13} color={th.red} selectable>
+              {err}
+            </Txt>
+          )}
+          <Txt size={14} opacity={O.muted}>
+            {t.profile.locked}
+          </Txt>
+        </>
+      )}
+      {person && isFriend && (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <Avatar path={person.avatarPath} name={person.username} size={64} />

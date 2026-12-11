@@ -113,21 +113,22 @@ export const LogCard = memo(function LogCard({
             ))}
           </View>
         </View>
+        {/* Your own days can't be liked: the heart only shows the count and opens the likers. */}
         <Pressable
-          onPress={() => onLike(it)}
+          onPress={() => (mine ? it.likes > 0 && onLikers(it) : onLike(it))}
           onLongPress={() => onLikers(it)}
           delayLongPress={350}
           accessibilityRole="button"
-          accessibilityLabel={it.liked ? t.logs.unlike : t.logs.like}
-          accessibilityHint={t.logs.holdForLikers}
-          accessibilityState={{ selected: it.liked }}
-          accessibilityActions={[{ name: 'longpress', label: t.logs.likedBy }]}
+          accessibilityLabel={mine ? `${t.logs.likedBy}: ${t.logs.likes(it.likes)}` : it.liked ? t.logs.unlike : t.logs.like}
+          accessibilityHint={mine ? undefined : t.logs.holdForLikers}
+          accessibilityState={mine ? { disabled: it.likes === 0 } : { selected: it.liked }}
+          accessibilityActions={mine ? undefined : [{ name: 'longpress', label: t.logs.likedBy }]}
           onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && onLikers(it)}
           hitSlop={6}
           style={{ minWidth: 52, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}
         >
-          <IconHeart size={18} filled={it.liked} color={it.liked ? th.red : th.a(O.faint)} />
-          <Txt size={12} opacity={it.liked ? 1 : O.faint} style={[mono, { minWidth: 14 }]}>
+          <IconHeart size={18} filled={mine ? it.likes > 0 : it.liked} color={(mine ? it.likes > 0 : it.liked) ? th.red : th.a(O.faint)} />
+          <Txt size={12} opacity={(mine ? it.likes > 0 : it.liked) ? 1 : O.faint} style={[mono, { minWidth: 14 }]}>
             {it.likes > 0 ? it.likes : ''}
           </Txt>
         </Pressable>
@@ -192,7 +193,7 @@ export function LikersSheet({ day, onClose }: { day: { userId: string; date: Day
 export function useLikeToggle(setItems: React.Dispatch<React.SetStateAction<FeedItem[] | null>>, me: string | undefined, setLike: (u: string, d: DayKey, on: boolean, me: string) => Promise<void>) {
   return React.useCallback(
     async (it: FeedItem) => {
-      if (!me) return;
+      if (!me || it.userId === me) return; // no liking your own days
       const on = !it.liked;
       const patch = (liked: boolean, delta: number) =>
         setItems((cur) => cur?.map((x) => (x.userId === it.userId && x.date === it.date ? { ...x, liked, likes: x.likes + delta } : x)) ?? cur);
