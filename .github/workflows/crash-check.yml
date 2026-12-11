@@ -1,0 +1,48 @@
+name: Crash check
+
+# Installs a release APK on an emulator, launches it and saves logcat, to see why
+# the app stops on start. Run by hand with the release tag to check.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose universal APK to test
+        required: true
+        default: v1.6.0
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p '*universal.apk' -O app.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r app.apk
+            adb logcat -c
+            adb shell am start -W -n com.jagerstudios.logfit/.MainActivity || true
+            sleep 40
+            adb logcat -d -v time > logcat.txt || true
+            adb shell pidof com.jagerstudios.logfit || echo "APP NOT RUNNING"
+            grep -nE "FATAL|AndroidRuntime|ReactNativeJS|Exception|Error:" logcat.txt | grep -iE "logfit|AndroidRuntime|ReactNativeJS|FATAL" | head -80 || true
+            adb exec-out screencap -p > screen.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-log
+          path: |
+            logcat.txt
+            screen.png
+          retention-days: 3
