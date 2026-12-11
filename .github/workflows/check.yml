@@ -1,0 +1,24 @@
+name: Check
+
+# Typecheck every push and pull request. Lint runs too but only reports for now
+# (older code still has known lint errors).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint (report only)
+        continue-on-error: true
+        run: npx expo lint

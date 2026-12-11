@@ -12,7 +12,8 @@ import { SmallButton } from '../ui/SmallButton';
 import { Txt, FONTS } from '../ui/Txt';
 import { useTheme, O } from '../ui/theme';
 import { Onboarding } from './GateScreens';
-import { YearGrid } from './CalendarScreen';
+import { YearCalendar, YearGrid } from './YearCalendar';
+import { UserLog } from '../ui/LogCard';
 import { todayKey, type DayKey } from '../lib/date';
 import { DECIMAL_SEP, fmtDelta, fmtInt, fmtWeight } from '../lib/format';
 import { weekRange, weekStats, type WeekStats } from '../lib/week';
@@ -31,6 +32,7 @@ export function ProfileScreen({ active }: { active: boolean }) {
   const [open, setOpen] = useState<PublicProfile | null>(null);
   const [week, setWeek] = useState<Record<string, Record<DayKey, DayEntry>>>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [logKey, setLogKey] = useState(0);
   const today = todayKey();
   const { from, to } = weekRange(today);
   const friendIds = useMemo(() => friends?.friends.map((f) => f.other.id) ?? [], [friends?.friends]);
@@ -42,6 +44,11 @@ export function ProfileScreen({ active }: { active: boolean }) {
       console.error('fetch week failed', e);
     }
   };
+
+  // Fresh likes each time the tab is opened.
+  useEffect(() => {
+    if (active) setLogKey((k) => k + 1);
+  }, [active]);
 
   useEffect(() => {
     if (active && account) loadWeek();
@@ -77,6 +84,7 @@ export function ProfileScreen({ active }: { active: boolean }) {
               setRefreshing(true);
               await friends.reload();
               await loadWeek();
+              setLogKey((k) => k + 1);
               setRefreshing(false);
             }}
           />
@@ -127,6 +135,11 @@ export function ProfileScreen({ active }: { active: boolean }) {
           </Section>
         )}
 
+        {/* My year */}
+        <Section title={t.profile.calendar}>
+          <YearCalendar />
+        </Section>
+
         {/* Weekly comparison */}
         <Section title={t.profile.thisWeek}>
           <WeekTable rows={rows} />
@@ -159,6 +172,11 @@ export function ProfileScreen({ active }: { active: boolean }) {
               {friends.error.message}
             </Txt>
           )}
+        </Section>
+
+        {/* My logs */}
+        <Section title={t.logs.yours}>
+          <UserLog userId={account.userId} me={account.userId} reloadKey={logKey} />
         </Section>
       </ScrollView>
 
@@ -406,6 +424,7 @@ function AddFriendSheet({ visible, onClose }: { visible: boolean; onClose: () =>
 function FriendSheet({ person, onClose }: { person: PublicProfile | null; onClose: () => void }) {
   const th = useTheme();
   const friends = useFriends()!;
+  const me = useAccount()?.userId;
   const [entries, setEntries] = useState<Record<DayKey, DayEntry> | null>(null);
   const [latest, setLatest] = useState<{ date: DayKey; kg: number } | null>(null);
   const [selected, setSelected] = useState<DayKey | null>(null);
@@ -491,6 +510,13 @@ function FriendSheet({ person, onClose }: { person: PublicProfile | null; onClos
                 : t.calendar.noData}
             </Txt>
           )}
+
+          <View style={{ gap: 4 }}>
+            <Txt size={13} weight="medium" opacity={O.muted} accessibilityRole="header">
+              {t.logs.title}
+            </Txt>
+            <UserLog userId={person.id} me={me} />
+          </View>
 
           <Pressable
             onPress={() => {

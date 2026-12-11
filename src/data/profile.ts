@@ -14,7 +14,7 @@ export interface Profile {
   consentVersion?: number | null;
 }
 
-export const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
+export const USERNAME_RE = /^[A-Za-z0-9_.]{3,20}$/;
 export const INSTAGRAM_RE = /^[A-Za-z0-9_.]{1,30}$/;
 
 export const isComplete = (p: Profile | null) => !!p && !!p.username && !!p.birthDate;

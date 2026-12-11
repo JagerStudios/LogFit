@@ -1,0 +1,60 @@
+name: Database backup
+
+# Weekly encrypted backup of the LogFit database, kept 30 days as a workflow artifact.
+# The repository is public, so the dump is encrypted before upload and only the passphrase
+# holder can read it. Needs two repository secrets:
+#   SUPABASE_DB_URL   Session pooler connection string (Supabase → Connect → Session pooler)
+#   BACKUP_PASSPHRASE A long random passphrase, also kept somewhere safe outside GitHub
+# Restore: gpg -d backup.tar.gz.gpg | tar xz, then psql the .sql files into a database
+# created from supabase/migrations. Avatar images (Storage) are not included.
+on:
+  schedule:
+    - cron: '23 3 * * 0'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check secrets
+        id: ready
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::Backup skipped: add SUPABASE_DB_URL and BACKUP_PASSPHRASE repository secrets."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install pg_dump 17
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Dump and encrypt
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir dump
+          PG=/usr/lib/postgresql/17/bin/pg_dump
+          $PG "$SUPABASE_DB_URL" --data-only --no-owner --no-privileges -n public -n private -f dump/app-data.sql
+          $PG "$SUPABASE_DB_URL" --data-only --no-owner --no-privileges -t auth.users -t auth.identities -f dump/auth-users.sql
+          tar czf - -C dump . | gpg --batch --yes --symmetric --cipher-algo AES256 \
+            --passphrase "$BACKUP_PASSPHRASE" -o "logfit-backup-$(date -u +%F).tar.gz.gpg"
+          rm -rf dump
+          ls -la logfit-backup-*.gpg
+
+      - uses: actions/upload-artifact@v4
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          name: logfit-backup
+          path: logfit-backup-*.tar.gz.gpg
+          retention-days: 30

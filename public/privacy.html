@@ -9,7 +9,7 @@
 <body>
 <main>
 <h1>Privacy Policy</h1>
-<p class="muted">LogFit · Last updated 9 December 2026</p>
+<p class="muted">LogFit · Last updated 11 December 2026</p>
 
 <p>LogFit is a personal tracker for weight, calories, steps and workouts. This page explains what data the app handles, why, and your rights. It is also our information notice under Turkey's Personal Data Protection Law (KVKK) and the EU GDPR.</p>
 
@@ -21,6 +21,9 @@
   <li><b>Account:</b> when you sign in with Google, we receive your email address and a unique account ID. We do not receive your password.</li>
   <li><b>Profile:</b> the username, profile photo, date of birth and (optionally) Instagram handle you enter.</li>
   <li><b>Daily log:</b> the weight, calories, steps and workouts you record.</li>
+  <li><b>Step counter (Android, optional):</b> if you switch it on, the app reads your phone's built-in step counter sensor (with the “Physical activity” permission) and saves your daily step total in your daily log like steps you type in. It does not use your location.</li>
+  <li><b>Walk routes (optional):</b> when you tap Start on the Walk tab, the app records your phone's GPS location every few seconds until you tap Finish, with a notification showing while it records. Routes are stored only on your phone and are never uploaded. The app does not use your location at any other time.</li>
+  <li><b>Likes:</b> which days you like. The person whose day it is, and their friends, can see that you liked it.</li>
 </ul>
 
 <h2>How it is used</h2>
@@ -39,11 +42,11 @@
   <li>Your username and photo are visible to signed-in LogFit users, so friends can find you. Your Instagram handle is visible only to the friends you accept.</li>
   <li>Your daily log is visible only to you and the friends you accept.</li>
   <li>Your date of birth and email address are not shown to other users.</li>
-  <li>The LogFit administrator at Jager Studios can view all account, profile and log data, to run and support the service. Access is limited to one account and is read-only.</li>
+  <li>The LogFit administrator at Jager Studios can view all account, profile and log data, and can delete log entries or accounts when you ask us to or when they break the rules, to run and support the service. Access is limited to one account.</li>
 </ul>
 
 <h2>Where it is stored</h2>
-<p>Data is stored on your device and in our database hosted by <a href="https://supabase.com">Supabase</a> on Amazon Web Services servers in Mumbai, India. This is a transfer of personal data abroad, which you consent to in the app. Sign-in is provided by Google. Reminders are scheduled locally on your device. The web demo stores nothing: data entered there is gone when the page reloads.</p>
+<p>Data is stored on your device and in our database hosted by <a href="https://supabase.com">Supabase</a> on Amazon Web Services servers in Mumbai, India. This is a transfer of personal data abroad, which you consent to in the app. Sign-in is provided by Google. To protect against data loss, a copy of the database is made once a week, copied over an encrypted connection, encrypted with AES-256, and kept on GitHub (a Microsoft service) for 30 days, after which it is deleted automatically. Only we hold the key. Accounts you delete disappear from the backups within 30 days. Reminders and the weekly summary are scheduled locally on your device. The map on the Walk tab is loaded from <a href="https://openfreemap.org">OpenFreeMap</a> (map data © OpenStreetMap contributors); like any website, their servers see your IP address and the map area shown, but not your walk routes. The web demo stores nothing: data entered there is gone when the page reloads.</p>
 
 <h2>How long we keep it</h2>
 <p>We keep your data while your account exists. When you ask us to delete your account, we delete it within 30 days. Deleted days are removed from the app at once and from our database as part of the account deletion.</p>

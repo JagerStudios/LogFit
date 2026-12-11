@@ -1,13 +1,13 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconCalendar, IconLogs, IconProfile, IconStats, IconToday } from './Icons';
+import { IconLogs, IconProfile, IconShoe, IconStats, IconToday } from './Icons';
 import { Txt } from './Txt';
 import { useTheme, O } from './theme';
 import { TABS, type TabKey } from './nav';
 import { t } from '../i18n';
 
-const ICONS = { logs: IconLogs, calendar: IconCalendar, today: IconToday, profile: IconProfile, stats: IconStats } as const;
+const ICONS = { logs: IconLogs, walk: IconShoe, today: IconToday, profile: IconProfile, stats: IconStats } as const;
 
 /** `badge` puts a small yellow dot on a tab (e.g. pending friend requests). */
 export function TabBar({ active, onPress, badge }: { active: TabKey; onPress: (k: TabKey) => void; badge?: Partial<Record<TabKey, boolean>> }) {

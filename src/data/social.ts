@@ -116,7 +116,30 @@ type FeedRow = {
 export async function fetchFeed(before?: string): Promise<FeedItem[]> {
   const { data, error } = await supabase.rpc('feed', { before: before ?? null, lim: 40 });
   if (error) throw error;
-  return (data as FeedRow[]).map((r) => ({
+  return (data as FeedRow[]).map(toFeedItem);
+}
+
+/** One person's logged days, newest first (yours, or an accepted friend's). Pass the last date to page. */
+export async function fetchUserLog(userId: string, before?: DayKey): Promise<FeedItem[]> {
+  const { data, error } = await supabase.rpc('user_log', { target: userId, before: before ?? null, lim: 30 });
+  if (error) throw error;
+  return (data as FeedRow[]).map(toFeedItem);
+}
+
+/** Who liked a day, newest like first. */
+export async function fetchLikers(entryUser: string, date: DayKey): Promise<PublicProfile[]> {
+  const { data, error } = await supabase.from('likes').select('liker, created_at').eq('entry_user', entryUser).eq('entry_date', date).order('created_at', { ascending: false });
+  if (error) throw error;
+  const ids = (data as { liker: string }[]).map((r) => r.liker);
+  if (!ids.length) return [];
+  const { data: profs, error: pe } = await supabase.from('profiles').select('id, username, avatar_path').in('id', ids);
+  if (pe) throw pe;
+  const byId = new Map((profs as ProfileRow[]).map((r) => [r.id, toProfile(r)]));
+  return ids.map((id) => byId.get(id)).filter((p): p is PublicProfile => !!p);
+}
+
+function toFeedItem(r: FeedRow): FeedItem {
+  return ({
     userId: r.user_id,
     username: r.username,
     avatarPath: r.avatar_path,
@@ -130,7 +153,7 @@ export async function fetchFeed(before?: string): Promise<FeedItem[]> {
     updatedAt: r.updated_at,
     likes: Number(r.likes),
     liked: r.liked,
-  }));
+  });
 }
 
 export async function setLike(entryUser: string, date: DayKey, on: boolean, me: string) {

@@ -25,6 +25,8 @@ export interface Settings {
   theme: ThemeMode;
   weightUnit: WeightUnit;
   reminder: { enabled: boolean; hour: number; minute: number };
+  /** Sunday-evening summary notification of the week. */
+  weekly: boolean;
   notifAsked: boolean;
   /** Calories above kcalMax and steps below stepsMin are shown in red. */
   goals: Goals;

@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
-export type TabKey = 'logs' | 'calendar' | 'today' | 'profile' | 'stats';
-export const TABS: TabKey[] = ['logs', 'calendar', 'today', 'stats', 'profile'];
+export type TabKey = 'logs' | 'walk' | 'today' | 'profile' | 'stats';
+export const TABS: TabKey[] = ['logs', 'walk', 'today', 'stats', 'profile'];
 
 interface Nav {
   go: (tab: TabKey) => void;

@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pres
 import * as ImagePicker from 'expo-image-picker';
 import { Logo } from '../brand/Logo';
 import { Button } from '../ui/Button';
+import { Sheet } from '../ui/Sheet';
 import { Txt, FONTS } from '../ui/Txt';
 import { useTheme, O } from '../ui/theme';
 import { signInWith, signInWithPassword, type Provider } from '../lib/auth';
@@ -272,6 +273,8 @@ function validBirthDate(d: string, m: string, y: string): string | null {
 export function Onboarding({ userId, profile, done, editing }: { userId: string; profile: Profile; done: (p: Profile) => void; editing?: boolean }) {
   const th = useTheme();
   const [photo, setPhoto] = useState<string | null>(null);
+  // A freshly picked photo waits here until the user confirms it.
+  const [candidate, setCandidate] = useState<string | null>(null);
   const [username, setUsername] = useState(profile.username ?? '');
   const [instagram, setInstagram] = useState(profile.instagram ?? '');
   const [bd, setBd] = useState(() => {
@@ -290,7 +293,7 @@ export function Onboarding({ userId, profile, done, editing }: { userId: string;
 
   const pick = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 });
-    if (!res.canceled && res.assets[0]) setPhoto(res.assets[0].uri);
+    if (!res.canceled && res.assets[0]) setCandidate(res.assets[0].uri);
   };
 
   const submit = async () => {
@@ -342,13 +345,34 @@ export function Onboarding({ userId, profile, done, editing }: { userId: string;
           </Txt>
         </Pressable>
 
+        <Sheet visible={!!candidate} onClose={() => setCandidate(null)} title={t.onboarding.newPhoto}>
+          <View style={{ alignItems: 'center', gap: 20, paddingVertical: 8 }}>
+            {candidate && <Image source={{ uri: candidate }} style={{ width: 200, height: 200, borderRadius: 100, borderWidth: 1, borderColor: th.a(O.line) }} accessibilityIgnoresInvertColors />}
+            <View style={{ alignSelf: 'stretch', gap: 10 }}>
+              <Button
+                primary
+                label={`✓  ${t.onboarding.usePhoto}`}
+                onPress={() => {
+                  setPhoto(candidate);
+                  setCandidate(null);
+                }}
+              />
+              <Pressable onPress={pick} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <Txt size={15} opacity={O.muted}>
+                  {t.onboarding.pickAnother}
+                </Txt>
+              </Pressable>
+            </View>
+          </View>
+        </Sheet>
+
         <View style={{ gap: 4 }}>
           <Txt size={13} weight="medium" opacity={O.muted}>
             {t.onboarding.username}
           </Txt>
           <TextInput
             value={username}
-            onChangeText={(s) => setUsername(s.toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 20))}
+            onChangeText={(s) => setUsername(s.replace(/[^A-Za-z0-9_.]/g, '').slice(0, 20))}
             autoCapitalize="none"
             autoCorrect={false}
             placeholder="username"

@@ -16,6 +16,10 @@ import { avatarUrl } from '../data/profile';
 import { t } from '../i18n';
 import { GOAL_RANGE } from '../config';
 import { fmtInt } from '../lib/format';
+import { useIsAdmin } from '../data/admin';
+import { useSteps } from '../data/steps';
+import { openAppSettings } from '../lib/stepCounter';
+import { AdminPanel } from '../screens/AdminPanel';
 
 const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
 
@@ -70,6 +74,7 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
           </View>
 
           <AccountRow />
+          <AdminRow />
 
           <View style={{ gap: 8 }}>
             <Txt size={13} weight="medium" opacity={O.muted}>
@@ -94,6 +99,8 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
             <GoalRow k="kcalMax" label={t.settings.kcalGoal} prefix="≤ " unit={t.units.kcal} />
             <GoalRow k="stepsMin" label={t.settings.stepsGoal} prefix="≥ " unit={t.units.steps} />
           </View>
+
+          <StepsSource />
 
           <View style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
@@ -123,6 +130,26 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
                 </Txt>
                 <Stepper label={t.settings.later} text="+" onPress={() => shiftTime(15)} disabled={!r.enabled} />
               </View>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Txt size={15}>{t.settings.weekly}</Txt>
+                <Txt size={13} opacity={O.muted}>
+                  {t.settings.weeklyHint}
+                </Txt>
+              </View>
+              <Switch
+                value={settings.weekly}
+                onValueChange={async (weekly) => {
+                  if (weekly) await requestReminderPermission();
+                  updateSettings({ weekly, notifAsked: true });
+                }}
+                trackColor={{ false: th.a(O.line), true: th.fg }}
+                thumbColor={th.bg}
+                {...({ activeThumbColor: th.bg } as object)}
+                ios_backgroundColor={th.a(O.line)}
+                accessibilityLabel={t.settings.weekly}
+              />
             </View>
           </View>
 
@@ -188,6 +215,83 @@ function Stepper({ label, text, onPress, disabled }: { label: string; text: stri
         {text}
       </Txt>
     </Pressable>
+  );
+}
+
+/** Android: count steps with the phone's own step counter. Hidden where the build can't. */
+function StepsSource() {
+  const th = useTheme();
+  const steps = useSteps();
+  const [busy, setBusy] = useState(false);
+  const [denied, setDenied] = useState(false);
+  if (!steps?.supported) return null;
+  const { sensor, on } = steps;
+  const note = sensor === false ? t.steps.noSensor : denied ? t.steps.denied : t.steps.hint;
+
+  const toggle = async (v: boolean) => {
+    setDenied(false);
+    if (!v) return steps.disable();
+    setBusy(true);
+    const ok = await steps.enable();
+    setBusy(false);
+    setDenied(!ok);
+  };
+
+  return (
+    <View style={{ gap: 6 }}>
+      <Txt size={13} weight="medium" opacity={O.muted}>
+        {t.steps.title}
+      </Txt>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, gap: 12 }}>
+        <Txt size={15} style={{ flex: 1 }}>
+          {t.steps.toggle}
+        </Txt>
+        <Switch
+          value={on}
+          disabled={busy || !sensor}
+          onValueChange={toggle}
+          trackColor={{ false: th.a(O.line), true: th.fg }}
+          thumbColor={th.bg}
+          ios_backgroundColor={th.a(O.line)}
+          accessibilityLabel={t.steps.toggle}
+        />
+      </View>
+      <Txt size={12} opacity={O.faint}>
+        {note}
+      </Txt>
+      {steps.error && (
+        <Txt size={12} color={th.red} selectable>
+          {t.steps.failed} {steps.error}
+        </Txt>
+      )}
+      {denied && (
+        <Pressable onPress={openAppSettings} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' }}>
+          <Txt size={13} weight="medium" style={{ textDecorationLine: 'underline' }}>
+            {t.steps.openSettings}
+          </Txt>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Only for admins (server-checked); opens the full-screen console. */
+function AdminRow() {
+  const admin = useIsAdmin();
+  const [open, setOpen] = useState(false);
+  if (!admin) return null;
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Txt size={15} weight="semibold">
+          {t.admin.open}
+        </Txt>
+        <Txt size={15} opacity={O.faint}>
+          ›
+        </Txt>
+      </Pressable>
+      <AdminPanel visible={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 

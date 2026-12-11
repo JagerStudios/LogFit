@@ -20,12 +20,13 @@ import { TabBar } from './src/ui/TabBar';
 import { SettingsSheet } from './src/ui/SettingsSheet';
 import { dur, DUR } from './src/ui/motion';
 import { TodayScreen } from './src/screens/TodayScreen';
-import { CalendarScreen } from './src/screens/CalendarScreen';
+import { WalkScreen } from './src/screens/WalkScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { LogsScreen } from './src/screens/LogsScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { FriendsProvider, useFriends } from './src/data/friends';
-import { onReminderTap, rescheduleReminders } from './src/lib/notify';
+import { StepsProvider } from './src/data/steps';
+import { onReminderTap, rescheduleReminders, weeklyKey } from './src/lib/notify';
 import { todayKey } from './src/lib/date';
 import { Txt } from './src/ui/Txt';
 import { AccountGate, type GateState } from './src/data/account';
@@ -71,7 +72,9 @@ export default function App() {
       <DataProvider initialData={boot.data} initialSettings={boot.settings}>
         <AccountGate renderGate={(s) => <GateShell state={s} />}>
           <FriendsProvider>
-            <Root />
+            <StepsProvider>
+              <Root />
+            </StepsProvider>
           </FriendsProvider>
         </AccountGate>
       </DataProvider>
@@ -111,8 +114,8 @@ function Root() {
   const [index, setIndex] = useState(TODAY);
   // Page a tab tap is scrolling to; scroll events don't move the highlight until it arrives.
   const target = useRef<number | null>(null);
-  // Today renders at once; Calendar right after first paint; the rest on first visit.
-  const [mounted, setMounted] = useState<Record<TabKey, boolean>>({ logs: false, calendar: false, today: true, profile: false, stats: false });
+  // Today renders at once; the rest on first visit (the map is heavy, so Walk waits too).
+  const [mounted, setMounted] = useState<Record<TabKey, boolean>>({ logs: false, walk: false, today: true, profile: false, stats: false });
   const mount = useCallback((k: TabKey | undefined) => k && setMounted((m) => (m[k] ? m : { ...m, [k]: true })), []);
   const [swipeLocked, setSwipeLocked] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -133,11 +136,6 @@ function Root() {
     fade.setValue(1);
     Animated.timing(fade, { toValue: 0, duration: d, useNativeDriver: true }).start(() => setFadeFrom(null));
   }, [th.bg, fade]);
-
-  useEffect(() => {
-    const id = setTimeout(() => mount('calendar'), 50);
-    return () => clearTimeout(id);
-  }, [mount]);
 
   const go = useCallback(
     (tab: TabKey) => {
@@ -174,9 +172,14 @@ function Root() {
   const completeToday = isComplete(data.entries[today]);
   const dataRef = useRef(data);
   dataRef.current = data;
+  // The weekly summary's text is fixed at schedule time, so its numbers are a trigger too.
+  const week = settings.weekly ? weeklyKey(data) : '';
   useEffect(() => {
-    rescheduleReminders(settings, dataRef.current).catch((e) => console.error('rescheduleReminders failed', e));
-  }, [settings.reminder.enabled, settings.reminder.hour, settings.reminder.minute, settings.notifAsked, completeToday, today]);
+    const id = setTimeout(() => {
+      rescheduleReminders(settings, dataRef.current).catch((e) => console.error('rescheduleReminders failed', e));
+    }, 1500);
+    return () => clearTimeout(id);
+  }, [settings.reminder.enabled, settings.reminder.hour, settings.reminder.minute, settings.notifAsked, settings.weekly, completeToday, today, week]);
 
   useEffect(
     () =>
@@ -197,8 +200,8 @@ function Root() {
     switch (k) {
       case 'logs':
         return <LogsScreen active={index === TABS.indexOf('logs')} />;
-      case 'calendar':
-        return <CalendarScreen />;
+      case 'walk':
+        return <WalkScreen />;
       case 'today':
         return <TodayScreen dark={dark} onToggleTheme={() => updateSettings({ theme: dark ? 'light' : 'dark' })} />;
       case 'profile':

@@ -119,6 +119,18 @@ export function IconClose({ size = 16, color, stroke = 1.4 }: P) {
   );
 }
 
+/** Sneaker, side view: the Walk tab. */
+export function IconShoe({ size, color, stroke = 1.4 }: P) {
+  const c = useC(color);
+  return (
+    <Base size={size}>
+      <Path d="M3.5 16.5V8a1 1 0 0 1 1-1h3.2c.5 2 1.7 3 3.4 3h1.4l6.7 3a3.6 3.6 0 0 1 2.3 3.3v.2z" stroke={c} strokeWidth={stroke} strokeLinejoin="round" />
+      <Path d="M2.5 16.5h19v.9a2.1 2.1 0 0 1-2.1 2.1H4.6a2.1 2.1 0 0 1-2.1-2.1z" stroke={c} strokeWidth={stroke} strokeLinejoin="round" />
+      <Path d="M12.4 10l1.1-1.9M15.2 11.2l1.1-1.9" stroke={c} strokeWidth={stroke} strokeLinecap="round" />
+    </Base>
+  );
+}
+
 /** Terminal window: the Logs tab. */
 export function IconLogs({ size, color, stroke = 1.4 }: P) {
   const c = useC(color);

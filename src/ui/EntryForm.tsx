@@ -6,6 +6,7 @@ import { SavedTick } from './SavedTick';
 import { Txt, FONTS } from './Txt';
 import { useTheme, O } from './theme';
 import { useStore } from '../data/store';
+import { useSteps } from '../data/steps';
 import type { DayEntry, SportType } from '../data/types';
 import type { DayKey } from '../lib/date';
 import { kcalTone, stepsTone } from '../lib/tone';
@@ -25,6 +26,7 @@ export const EntryForm = forwardRef<EntryFormHandle, { date: DayKey; compact?: b
   const th = useTheme();
   const { data, updateEntry, deleteEntry, sportNames, settings } = useStore();
   const goals = settings.goals;
+  const counter = useSteps();
   const e: DayEntry = data.entries[date] ?? { date };
   const [saved, setSaved] = useState(0);
   const kcalRef = useRef<TextInputInstance>(null);
@@ -84,8 +86,18 @@ export const EntryForm = forwardRef<EntryFormHandle, { date: DayKey; compact?: b
         tone={stepsTone(th, goals)}
         plausible={PLAUSIBLE.steps}
         size={size}
-        hint={compact ? undefined : `≥ ${fmtInt(goals.stepsMin)}`}
-        onCommit={(v) => save({ steps: v })}
+        muted={!!counter?.isAuto(date, e.steps)}
+        hint={
+          counter?.isAuto(date, e.steps)
+            ? `${t.steps.auto}${compact ? '' : ` · ≥ ${fmtInt(goals.stepsMin)}`}`
+            : compact
+              ? undefined
+              : `≥ ${fmtInt(goals.stepsMin)}`
+        }
+        onCommit={(v) => {
+          counter?.markManual(date);
+          save({ steps: v });
+        }}
       />
       <View style={{ paddingTop: 12, gap: 10 }}>
         <Txt size={13} weight="medium" opacity={O.muted}>

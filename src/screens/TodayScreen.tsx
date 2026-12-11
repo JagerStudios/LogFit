@@ -13,6 +13,7 @@ import { dotSpec } from '../ui/dots';
 import { addDays, fromKey, longDate, toKey, todayKey } from '../lib/date';
 import { DECIMAL_SEP, fmtDelta, fmtWeight, parseDecimalInput, sanitizeDecimal } from '../lib/format';
 import { PLAUSIBLE } from '../config';
+import { stepStreak } from '../lib/streak';
 import { requestReminderPermission } from '../lib/notify';
 import { SmallButton } from '../ui/SmallButton';
 import { t } from '../i18n';
@@ -194,17 +195,18 @@ function WeightHeader({ date }: { date: string }) {
 
 function WeekStrip({ selected, onPick }: { selected: string; onPick: (k: string) => void }) {
   const th = useTheme();
-  const { data } = useStore();
+  const { data, settings } = useStore();
   const { go } = useNav();
   const today = fromKey(todayKey());
+  const streak = stepStreak(data.entries, settings.goals.stepsMin, todayKey());
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const W = 40;
   return (
     <View style={{ marginTop: 36 }}>
       <Pressable
-        onPress={() => go('calendar')}
+        onPress={() => go('profile')}
         accessibilityRole="link"
-        accessibilityLabel={`${t.today.last7}, ${t.tabs.calendar}`}
+        accessibilityLabel={`${t.today.last7}, ${t.tabs.profile}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, alignSelf: 'flex-start' }}
       >
         <Txt size={13} weight="medium" opacity={O.muted}>
@@ -240,6 +242,14 @@ function WeekStrip({ selected, onPick }: { selected: string; onPick: (k: string)
           );
         })}
       </View>
+      <Txt size={13} opacity={streak.current ? 1 : O.muted} num style={{ marginTop: 10 }} accessibilityLiveRegion="polite">
+        {streak.current ? t.today.streak(streak.current) : t.today.streakStart}
+        {streak.best > streak.current ? (
+          <Txt size={13} opacity={O.muted} num>
+            {`  ·  ${t.today.streakBest(streak.best)}`}
+          </Txt>
+        ) : null}
+      </Txt>
     </View>
   );
 }

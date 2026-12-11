@@ -19,6 +19,8 @@ export interface NumberFieldProps {
   size?: number;
   /** Extra line under the field (e.g. goal hint). */
   hint?: string;
+  /** Value was filled in automatically: shown grey until the user edits it. */
+  muted?: boolean;
 }
 
 const display = (v: number | undefined, kind: 'int' | 'decimal') => {
@@ -28,12 +30,13 @@ const display = (v: number | undefined, kind: 'int' | 'decimal') => {
 };
 
 export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(function NumberField(
-  { label, unit, value, onCommit, kind = 'int', tone, plausible, size = 40, hint },
+  { label, unit, value, onCommit, kind = 'int', tone, plausible, size = 40, hint, muted },
   ref,
 ) {
   const th = useTheme();
   const [text, setText] = useState(display(value, kind));
   const focused = useRef(false);
+  const [editing, setEditing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const inner = useRef<TextInputInstance>(null);
 
@@ -92,9 +95,13 @@ export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(funct
           }}
           value={text}
           onChangeText={onChange}
-          onFocus={() => (focused.current = true)}
+          onFocus={() => {
+            focused.current = true;
+            setEditing(true);
+          }}
           onBlur={() => {
             focused.current = false;
+            setEditing(false);
             commit(text);
             setText(display(parse(text), kind));
           }}
@@ -109,7 +116,7 @@ export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(funct
           style={{
             fontFamily: FONTS.light,
             fontSize: size,
-            color: color ?? th.fg,
+            color: muted && !editing ? th.a(O.muted) : (color ?? th.fg),
             fontVariant: ['tabular-nums'],
             letterSpacing: -size * 0.02,
             padding: 0,

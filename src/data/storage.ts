@@ -15,6 +15,7 @@ export const defaultSettings = (): Settings => ({
   theme: 'system',
   weightUnit: 'kg',
   reminder: { ...DEFAULT_REMINDER },
+  weekly: true,
   notifAsked: false,
   goals: { ...GOALS },
 });
