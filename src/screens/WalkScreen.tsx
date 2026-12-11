@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useStore } from '../data/store';
 import { useSteps } from '../data/steps';
-import { useWalks, walkDistance, type Walk } from '../data/walks';
+import { useMyPosition, useWalks, walkDistance, type Walk } from '../data/walks';
 import { WalkMap } from '../ui/WalkMap';
 import { WalkShareSheet } from '../ui/WalkShare';
 import { IconShoe } from '../ui/Icons';
@@ -33,10 +33,12 @@ const hm = (ms: number) => {
 };
 
 /** Walk tab: record walks (Start/Finish) and see every route drawn on a dark map. */
-export function WalkScreen() {
+export function WalkScreen({ active }: { active: boolean }) {
   const { data } = useStore();
   const counter = useSteps();
   const w = useWalks(!!counter?.on);
+  const me = useMyPosition(active || w.recording);
+  const here = me.pos ? ([me.pos.coords.longitude, me.pos.coords.latitude] as [number, number]) : null;
   const [selected, setSelected] = useState<string | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
   const [sharing, setSharing] = useState<Walk[] | null>(null);
@@ -63,12 +65,12 @@ export function WalkScreen() {
   const startWalk = () => {
     setSelected(null);
     setNow(Date.now());
-    w.start();
+    w.start(me.pos, () => me.setGranted(true));
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: DARK.bg }}>
-      <WalkMap walks={w.walks ?? []} live={live} selected={selected} />
+      <WalkMap walks={w.walks ?? []} live={live} selected={selected} me={here} />
 
       <View pointerEvents="none" style={{ position: 'absolute', top: 12, left: 16, right: 16 }}>
         <View style={{ alignSelf: 'flex-start', backgroundColor: CARD, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 2 }}>

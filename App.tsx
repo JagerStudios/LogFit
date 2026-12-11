@@ -201,7 +201,7 @@ function Root() {
       case 'logs':
         return <LogsScreen active={index === TABS.indexOf('logs')} />;
       case 'walk':
-        return <WalkScreen />;
+        return <WalkScreen active={index === TABS.indexOf('walk')} />;
       case 'today':
         return <TodayScreen dark={dark} onToggleTheme={() => updateSettings({ theme: dark ? 'light' : 'dark' })} />;
       case 'profile':

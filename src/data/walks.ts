@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { loadActive, metres, onActiveWalk, setActive, WALK_TASK, walkSupported, type ActiveWalk, type WalkPoint } from '../lib/walkTask';
@@ -58,6 +59,60 @@ async function finish(w: ActiveWalk, stepsEnd: number | undefined): Promise<Walk
   return walk;
 }
 
+/** A recent, accurate fix good enough to be the first point of a walk. */
+const SEED_MAX_AGE_MS = 30_000;
+const SEED_MAX_ACCURACY_M = 30;
+const asSeed = (l: Location.LocationObject | null): WalkPoint | null =>
+  l && Date.now() - l.timestamp < SEED_MAX_AGE_MS && (l.coords.accuracy ?? 0) <= SEED_MAX_ACCURACY_M
+    ? [Math.round(l.coords.longitude * 1e5) / 1e5, Math.round(l.coords.latitude * 1e5) / 1e5, Date.now()]
+    : null;
+
+/**
+ * The phone's position while the Walk tab is on screen, for the map dot and so GPS is already
+ * warm when a walk starts. Asks for location permission the first time the tab is opened.
+ */
+export function useMyPosition(enabled: boolean) {
+  const [pos, setPos] = useState<Location.LocationObject | null>(null);
+  const [granted, setGranted] = useState(false);
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setForeground(s === 'active'));
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!walkSupported || !enabled || granted) return;
+    (async () => {
+      try {
+        const cur = await Location.getForegroundPermissionsAsync();
+        if (cur.granted) return setGranted(true);
+        if (cur.canAskAgain) setGranted((await Location.requestForegroundPermissionsAsync()).granted);
+      } catch (e) {
+        console.error('location permission failed', e);
+      }
+    })();
+  }, [enabled, granted]);
+
+  useEffect(() => {
+    if (!enabled || !granted || !foreground) return;
+    let sub: Location.LocationSubscription | undefined;
+    let dead = false;
+    Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 })
+      .then((l) => !dead && l && setPos((p) => p ?? l))
+      .catch((e) => console.error('last position failed', e));
+    Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 2 }, setPos)
+      .then((s) => (dead ? s.remove() : (sub = s)))
+      .catch((e) => console.error('watch position failed', e));
+    return () => {
+      dead = true;
+      sub?.remove();
+    };
+  }, [enabled, granted, foreground]);
+
+  return { pos, granted, setGranted };
+}
+
 export function useWalks(countSteps: boolean) {
   const [walks, setWalks] = useState<Walk[] | null>(walkSupported ? null : []);
   const [active, setActiveState] = useState<ActiveWalk | null>(null);
@@ -83,7 +138,8 @@ export function useWalks(countSteps: boolean) {
     return off;
   }, []);
 
-  const start = useCallback(async () => {
+  /** `here` is the latest on-screen position: if it is fresh it becomes the first point at once. */
+  const start = useCallback(async (here?: Location.LocationObject | null, onGranted?: () => void) => {
     setError(null);
     setBusy(true);
     try {
@@ -92,7 +148,9 @@ export function useWalks(countSteps: boolean) {
         setError(t.walk.denied);
         return;
       }
-      await setActive({ start: Date.now(), points: [], stepsStart: countSteps ? await todaySteps() : undefined });
+      onGranted?.();
+      const seed = asSeed(here ?? null) ?? asSeed(await Location.getLastKnownPositionAsync({ maxAge: SEED_MAX_AGE_MS }).catch(() => null));
+      await setActive({ start: Date.now(), points: seed ? [seed] : [], stepsStart: countSteps ? await todaySteps() : undefined });
       await Location.startLocationUpdatesAsync(WALK_TASK, {
         accuracy: Location.Accuracy.BestForNavigation,
         timeInterval: 3000,

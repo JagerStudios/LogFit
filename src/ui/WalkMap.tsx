@@ -6,8 +6,9 @@ import type { Walk } from '../data/walks';
 
 // OpenFreeMap: free OpenStreetMap vector tiles, no API key. Attribution stays visible (required).
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
-// Before the first walk there is no route to show: open on Istanbul.
-const START = { center: [28.98, 41.03] as [number, number], zoom: 10.5 };
+// Opens on the whole world, then flies down to the phone's position (or the walks) once known.
+const START = { center: [20, 25] as [number, number], zoom: 0.8 };
+const NEAR = 15.5;
 const PAD = { top: 120, right: 40, bottom: 260, left: 40 };
 
 export interface WalkMapProps {
@@ -15,6 +16,8 @@ export interface WalkMapProps {
   /** Route being recorded right now. */
   live: [number, number][] | null;
   selected: string | null;
+  /** The phone's current position, if location is allowed. */
+  me: [number, number] | null;
 }
 
 function bounds(lines: [number, number][][]): LngLatBounds | null {
@@ -36,7 +39,7 @@ function bounds(lines: [number, number][][]): LngLatBounds | null {
  * Dark base map with every walk drawn as a thin translucent line, so streets walked often
  * glow brighter. Touching the map pauses the swipe-between-tabs gesture.
  */
-export function WalkMap({ walks, live, selected }: WalkMapProps) {
+export function WalkMap({ walks, live, selected, me }: WalkMapProps) {
   const { lockSwipe } = useNav();
   const camera = useRef<CameraRef>(null);
 
@@ -66,21 +69,43 @@ export function WalkMap({ walks, live, selected }: WalkMapProps) {
     [live],
   );
 
-  // Frame the selected walk, else all walks (once they load).
-  const target = selected ? walks.filter((w) => w.id === selected) : walks;
-  const frame = bounds(target.map((w) => w.line));
-  const frameKey = frame?.join(',');
-  useEffect(() => {
-    if (live?.length || !frame) return;
-    camera.current?.fitBounds(frame, { padding: PAD, duration: 600 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frameKey, !!live?.length]);
+  const meDot = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: me && !live ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: me } }] : [],
+    }),
+    [me, live],
+  );
 
-  // While recording, follow the newest point.
-  const head = live?.[live.length - 1];
+  // Camera, in order of priority: follow a walk being recorded; frame a selected walk;
+  // otherwise fly from the world view down to the phone once (or to all walks without location).
+  const head = live?.[live.length - 1] ?? (live ? me : null);
+  const flown = useRef(false);
+  const selFrame = selected ? bounds(walks.filter((w) => w.id === selected).map((w) => w.line)) : null;
+  const allFrame = bounds(walks.map((w) => w.line));
+  const selKey = selFrame?.join(',');
+  const allKey = allFrame?.join(',');
+
   useEffect(() => {
-    if (head) camera.current?.easeTo({ center: head, zoom: 16, duration: 500 });
+    if (head) camera.current?.easeTo({ center: head, zoom: 16.5, duration: 600 });
   }, [head]);
+
+  useEffect(() => {
+    if (live) return;
+    if (selFrame) {
+      camera.current?.fitBounds(selFrame, { padding: PAD, duration: 800, easing: 'fly' });
+      return;
+    }
+    if (me) {
+      // First fix: a slow fly from space; later (e.g. after closing a selection): a short ease.
+      camera.current?.flyTo({ center: me, zoom: NEAR, duration: flown.current ? 800 : 3200, easing: 'fly' });
+      flown.current = true;
+    } else if (allFrame) {
+      camera.current?.fitBounds(allFrame, { padding: PAD, duration: 2400, easing: 'fly' });
+    }
+    // Only re-aim when the selection, the first fix or the set of walks changes, not on every GPS update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selKey, allKey, !!me, !!live]);
 
   return (
     <Map
@@ -103,6 +128,10 @@ export function WalkMap({ walks, live, selected }: WalkMapProps) {
           type="line"
           style={{ lineColor: DARK.fg, lineOpacity: ['get', 'o'], lineWidth: ['get', 'w'], lineCap: 'round', lineJoin: 'round' }}
         />
+      </GeoJSONSource>
+      <GeoJSONSource id="me" data={meDot}>
+        <Layer id="me-halo" type="circle" style={{ circleColor: DARK.fg, circleOpacity: 0.18, circleRadius: 14 }} />
+        <Layer id="me-dot" type="circle" style={{ circleColor: DARK.fg, circleRadius: 6, circleStrokeColor: DARK.bg, circleStrokeWidth: 2 }} />
       </GeoJSONSource>
       <GeoJSONSource id="live" data={liveLine}>
         <Layer id="live-line" type="line" filter={['==', ['geometry-type'], 'LineString']} style={{ lineColor: DARK.yellow, lineWidth: 4, lineCap: 'round', lineJoin: 'round' }} />

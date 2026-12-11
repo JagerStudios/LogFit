@@ -23,6 +23,7 @@ export interface ActiveWalk {
 export const walkSupported = Platform.OS === 'android' || Platform.OS === 'ios';
 
 const MAX_ACCURACY_M = 30; // ignore fixes worse than this
+const FIRST_ACCURACY_M = 50; // the first point may be rougher, so the route starts right away
 const MAX_SPEED_MS = 12; // ignore jumps faster than a sprint
 
 let active: ActiveWalk | null = null;
@@ -69,7 +70,7 @@ async function addLocations(locs: Location.LocationObject[]) {
   const pts = w.points.slice();
   for (const l of locs) {
     if (l.timestamp < w.start) continue;
-    if (l.coords.accuracy != null && l.coords.accuracy > MAX_ACCURACY_M) continue;
+    if (l.coords.accuracy != null && l.coords.accuracy > (pts.length ? MAX_ACCURACY_M : FIRST_ACCURACY_M)) continue;
     const p: WalkPoint = [r5(l.coords.longitude), r5(l.coords.latitude), l.timestamp];
     const last = pts[pts.length - 1];
     if (last) {
