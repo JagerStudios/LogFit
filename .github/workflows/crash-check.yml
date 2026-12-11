@@ -6,9 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag whose universal APK to test
-        required: true
-        default: v1.6.0
+        description: Release tag whose universal APK to test (leave empty to use run_id)
+        required: false
+        default: ''
+      run_id:
+        description: Build Android run id whose "apk" artifact to test instead
+        required: false
+        default: ''
 
 jobs:
   run:
@@ -22,7 +26,13 @@ jobs:
       - name: Download APK
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p '*universal.apk' -O app.apk
+        run: |
+          if [ -n "${{ inputs.run_id }}" ]; then
+            gh run download "${{ inputs.run_id }}" -R "${{ github.repository }}" -n apk -D apk
+            mv apk/*universal.apk app.apk
+          else
+            gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p '*universal.apk' -O app.apk
+          fi
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
