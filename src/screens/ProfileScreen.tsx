@@ -4,7 +4,7 @@ import { useAccount } from '../data/account';
 import { useFriends } from '../data/friends';
 import { useStore } from '../data/store';
 import type { DayEntry } from '../data/types';
-import { fetchEntries, fetchLatestWeight, searchUsers, type PublicProfile } from '../data/social';
+import { fetchEntries, fetchLatestWeight, listUsers, searchUsers, type PublicProfile } from '../data/social';
 import { Avatar } from '../ui/Avatar';
 import { IconInstagram, IconUserPlus } from '../ui/Icons';
 import { Sheet } from '../ui/Sheet';
@@ -213,13 +213,15 @@ function WeekTable({ rows }: { rows: { p: PublicProfile; me: boolean; s: WeekSta
   const th = useTheme();
   const { goals } = useStore().settings;
   const cols = t.profile.weekCols;
-  const cell = { width: 64, textAlign: 'right' as const };
+  // Narrow number columns so the name keeps most of the row.
+  const widths = [54, 44, 50, 50];
+  const cell = (i: number) => ({ width: widths[i], textAlign: 'right' as const });
   return (
-    <View style={{ borderWidth: 1, borderColor: th.a(O.line), borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 }}>
+    <View style={{ borderWidth: 1, borderColor: th.a(O.line), borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={{ flex: 1 }} />
-        {[cols.steps, cols.weight, cols.kcal, cols.workouts].map((c) => (
-          <Txt key={c} size={11} opacity={O.faint} style={cell} numberOfLines={1}>
+        {[cols.steps, cols.weight, cols.kcal, cols.workouts].map((c, ci) => (
+          <Txt key={c} size={10} opacity={O.faint} style={cell(ci)} numberOfLines={2}>
             {c}
           </Txt>
         ))}
@@ -234,22 +236,22 @@ function WeekTable({ rows }: { rows: { p: PublicProfile; me: boolean; s: WeekSta
             accessibilityLabel={`${i + 1}. ${name}: ${s.steps != null ? `${s.steps} ${t.units.steps}` : '—'}, ${cols.weight} ${w != null ? fmtDelta(w) : '—'}, ${cols.kcal} ${s.avgKcal ?? '—'}, ${cols.workouts} ${s.workouts}`}
             style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: th.a(O.ghost) }}
           >
-            <Txt size={13} opacity={O.faint} num style={{ width: 18 }}>
+            <Txt size={13} opacity={O.faint} num style={{ width: 16 }}>
               {i + 1}
             </Txt>
-            <Txt size={14} weight={me ? 'semibold' : 'regular'} style={{ flex: 1 }} numberOfLines={1}>
+            <Txt size={14} weight={me ? 'semibold' : 'regular'} style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
               {name}
             </Txt>
-            <Txt size={13} num style={cell} color={s.steps != null && s.steps / s.stepDays < goals.stepsMin ? th.red : undefined}>
+            <Txt size={13} num style={cell(0)} color={s.steps != null && s.steps / s.stepDays < goals.stepsMin ? th.red : undefined}>
               {s.steps != null ? fmtInt(s.steps) : '—'}
             </Txt>
-            <Txt size={13} num style={cell} color={w == null || w === 0 ? undefined : w < 0 ? th.green : th.red}>
+            <Txt size={13} num style={cell(1)} color={w == null || w === 0 ? undefined : w < 0 ? th.green : th.red}>
               {w != null ? fmtDelta(w) : '—'}
             </Txt>
-            <Txt size={13} num style={cell} color={s.avgKcal == null ? undefined : s.avgKcal > goals.kcalMax ? th.red : th.green}>
+            <Txt size={13} num style={cell(2)} color={s.avgKcal == null ? undefined : s.avgKcal > goals.kcalMax ? th.red : th.green}>
               {s.avgKcal != null ? fmtInt(s.avgKcal) : '—'}
             </Txt>
-            <Txt size={13} num style={cell}>
+            <Txt size={13} num style={cell(3)}>
               {s.workouts}
             </Txt>
           </View>
@@ -266,13 +268,40 @@ function AddFriendSheet({ visible, onClose }: { visible: boolean; onClose: () =>
   const [results, setResults] = useState<PublicProfile[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const seq = useRef(0);
+  const [people, setPeople] = useState<(PublicProfile & { createdAt: string })[] | null>(null);
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     if (!visible) {
       setQ('');
       setResults(null);
+      setPeople(null);
+      return;
     }
-  }, [visible]);
+    listUsers(friends.me)
+      .then((r) => {
+        setPeople(r);
+        setMore(r.length === 30);
+      })
+      .catch((e) => {
+        console.error('listUsers failed', e);
+        setErr(t.profile.failed);
+      });
+  }, [visible, friends.me]);
+
+  const loadMore = () => {
+    const last = people?.at(-1);
+    if (!last) return;
+    listUsers(friends.me, last.createdAt)
+      .then((r) => {
+        setPeople((p) => [...(p ?? []), ...r]);
+        setMore(r.length === 30);
+      })
+      .catch((e) => {
+        console.error('listUsers failed', e);
+        setErr(t.profile.failed);
+      });
+  };
 
   useEffect(() => {
     const n = ++seq.current;
@@ -300,13 +329,30 @@ function AddFriendSheet({ visible, onClose }: { visible: boolean; onClose: () =>
       setErr(`${t.profile.failed} ${(e as Error).message}`);
     });
   };
+  const personRow = (p: PublicProfile) => {
+    const r = relation(p.id);
+    return (
+      <PersonRow key={p.id} p={p}>
+        {r === 'friend' ? (
+          <Txt size={13} opacity={O.faint}>
+            {t.profile.isFriend}
+          </Txt>
+        ) : r === 'outgoing' ? (
+          <SmallButton label={t.profile.cancelRequest} onPress={() => run(friends.remove(p.id))} />
+        ) : r === 'incoming' ? (
+          <SmallButton primary label={t.profile.accept} onPress={() => run(friends.accept(p.id))} />
+        ) : (
+          <SmallButton primary label={t.profile.add} onPress={() => run(friends.add(p.id))} />
+        )}
+      </PersonRow>
+    );
+  };
 
   return (
     <Sheet visible={visible} onClose={onClose} title={t.profile.addFriend} tall>
       <TextInput
         value={q}
         onChangeText={setQ}
-        autoFocus
         autoCapitalize="none"
         autoCorrect={false}
         placeholder={t.profile.searchPlaceholder}
@@ -320,35 +366,29 @@ function AddFriendSheet({ visible, onClose }: { visible: boolean; onClose: () =>
           {err}
         </Txt>
       )}
-      {results === null ? (
-        <Txt size={13} opacity={O.faint}>
-          {t.profile.searchHint}
-        </Txt>
-      ) : results.length === 0 ? (
-        <Txt size={14} opacity={O.muted}>
-          {t.profile.noResults}
-        </Txt>
+      {results !== null ? (
+        results.length === 0 ? (
+          <Txt size={14} opacity={O.muted}>
+            {t.profile.noResults}
+          </Txt>
+        ) : (
+          <View>{results.map(personRow)}</View>
+        )
       ) : (
-        <View>
-          {results.map((p) => {
-            const r = relation(p.id);
-            return (
-              <PersonRow key={p.id} p={p}>
-                {r === 'friend' ? (
-                  <Txt size={13} opacity={O.faint}>
-                    {t.profile.isFriend}
-                  </Txt>
-                ) : r === 'outgoing' ? (
-                  <SmallButton label={t.profile.cancelRequest} onPress={() => run(friends.remove(p.id))} />
-                ) : r === 'incoming' ? (
-                  <SmallButton primary label={t.profile.accept} onPress={() => run(friends.accept(p.id))} />
-                ) : (
-                  <SmallButton primary label={t.profile.add} onPress={() => run(friends.add(p.id))} />
-                )}
-              </PersonRow>
-            );
-          })}
-        </View>
+        <Section title={t.profile.everyone}>
+          {people === null ? (
+            <ActivityIndicator color={th.fg} style={{ marginTop: 8 }} />
+          ) : people.length === 0 ? (
+            <Txt size={14} opacity={O.muted}>
+              {t.profile.noResults}
+            </Txt>
+          ) : (
+            <>
+              {people.map(personRow)}
+              {more && <SmallButton label={t.profile.loadMore} onPress={loadMore} />}
+            </>
+          )}
+        </Section>
       )}
       {friends.outgoing.length > 0 && (
         <Section title={t.profile.sent}>

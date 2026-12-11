@@ -61,6 +61,15 @@ export async function searchUsers(q: string, me: string): Promise<PublicProfile[
   return (data as ProfileRow[]).map((r) => toProfile(r));
 }
 
+/** Everyone with a username, newest first; pass the last item's createdAt to page. */
+export async function listUsers(me: string, before?: string): Promise<(PublicProfile & { createdAt: string })[]> {
+  let q = supabase.from('profiles').select('id, username, avatar_path, created_at').not('username', 'is', null).neq('id', me).order('created_at', { ascending: false }).limit(30);
+  if (before) q = q.lt('created_at', before);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data as (ProfileRow & { created_at: string })[]).map((r) => ({ ...toProfile(r), createdAt: r.created_at }));
+}
+
 export async function fetchFriendships(me: string): Promise<Friendship[]> {
   const { data, error } = await supabase.from('friendships').select('requester, addressee, status, created_at');
   if (error) throw error;

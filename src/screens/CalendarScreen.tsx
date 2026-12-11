@@ -1,17 +1,18 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
+import { Animated, Pressable, ScrollView, useWindowDimensions, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import { useStore } from '../data/store';
 import type { DayEntry } from '../data/types';
 import { didWorkout, isLogged } from '../data/types';
 import { EntryForm } from '../ui/EntryForm';
-import { IconChevron } from '../ui/Icons';
+import { IconCalendar, IconChevron } from '../ui/Icons';
+import { kcalTone, stepsTone } from '../lib/tone';
 import { Txt, FONTS } from '../ui/Txt';
 import { useTheme, O, type Theme } from '../ui/theme';
 import { useNav } from '../ui/nav';
 import { CELL, dotSpec } from '../ui/dots';
 import { dur, DUR, useScreenReader } from '../ui/motion';
-import { addDays, fromKey, longDate, toKey, todayKey, weekdayMon, type DayKey } from '../lib/date';
+import { addDays, daysInMonth, fromKey, longDate, monthLabel, toKey, todayKey, weekdayMon, type DayKey } from '../lib/date';
 import { fmtInt } from '../lib/format';
 import { t } from '../i18n';
 
@@ -43,12 +44,17 @@ const dayIndexOf = (k: DayKey) => {
   return Math.round((d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 86400000);
 };
 
+type Mode = 'months' | 'year';
+
 export function CalendarScreen() {
   const th = useTheme();
-  const { data } = useStore();
+  const { data, settings } = useStore();
   const [selected, setSelected] = useState<DayKey | null>(null);
+  const [mode, setMode] = useState<Mode>('months');
   const today = todayKey();
-  const thisYear = fromKey(today).getFullYear();
+  const now = fromKey(today);
+  const thisYear = now.getFullYear();
+  const thisMonth = now.getMonth();
 
   const years = useMemo(() => {
     const keys = Object.keys(data.entries);
@@ -58,7 +64,33 @@ export function CalendarScreen() {
     return ys;
   }, [data.entries, thisYear]);
 
-  const summary = useMemo(() => {
+  // Oldest first, so the current month sits at the bottom and older months are a scroll up.
+  const months = useMemo(() => {
+    const keys = Object.keys(data.entries).filter((k) => isLogged(data.entries[k]));
+    const first = keys.length ? keys.reduce((a, b) => (a < b ? a : b)) : today;
+    let y = Number(first.slice(0, 4));
+    let m = Number(first.slice(5, 7)) - 1;
+    // Always offer a couple of months back, even for a new account.
+    if (y * 12 + m > thisYear * 12 + thisMonth - 2) {
+      y = thisYear;
+      m = thisMonth - 2;
+      if (m < 0) {
+        m += 12;
+        y -= 1;
+      }
+    }
+    const out: { y: number; m: number }[] = [];
+    while (y * 12 + m <= thisYear * 12 + thisMonth) {
+      out.push({ y, m });
+      if (++m === 12) {
+        m = 0;
+        y++;
+      }
+    }
+    return out;
+  }, [data.entries, today, thisYear, thisMonth]);
+
+  const yearSummary = useMemo(() => {
     let days = 0;
     let workouts = 0;
     for (const e of Object.values(data.entries)) {
@@ -69,52 +101,256 @@ export function CalendarScreen() {
     return { days, workouts };
   }, [data.entries, thisYear]);
 
+  const monthSum = useMemo(() => monthSummary(data.entries, thisYear, thisMonth), [data.entries, thisYear, thisMonth]);
+
   const toggle = (k: DayKey) => setSelected((s) => (s === k ? null : k));
+  const switchMode = () => {
+    setSelected(null);
+    setMode((m) => (m === 'months' ? 'year' : 'months'));
+  };
+
+  // Month view stays pinned to the bottom (this month) until the user scrolls it, so late-arriving data doesn't leave it on an old month.
+  const scroll = useRef<ScrollViewInstance>(null);
+  const pinned = useRef(true);
+  useEffect(() => {
+    pinned.current = true;
+  }, [mode]);
+
+  const kcalColor = monthSum.kcal == null ? undefined : kcalTone(th, settings.goals)(monthSum.kcal);
+  const stepsColor = monthSum.steps == null ? undefined : stepsTone(th, settings.goals)(monthSum.steps);
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 40, flexGrow: 1 }}>
-      <Pressable onPress={() => setSelected(null)} accessible={false} style={{ flexGrow: 1, cursor: 'auto' } as any}>
-        <View style={{ paddingHorizontal: 24, paddingTop: 16 }}>
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt size={13} weight="medium" opacity={O.muted}>
-            {t.calendar.thisYear}
+            {mode === 'months' ? t.calendar.thisMonth : t.calendar.thisYear}
           </Txt>
+          <Pressable
+            onPress={switchMode}
+            accessibilityRole="button"
+            accessibilityLabel={mode === 'months' ? t.calendar.showYear : t.calendar.showMonths}
+            hitSlop={8}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: th.a(O.line) }}
+          >
+            <IconCalendar size={16} />
+            <Txt size={13} weight="medium">
+              {mode === 'months' ? t.calendar.yearView : t.calendar.monthView}
+            </Txt>
+          </Pressable>
+        </View>
+        {mode === 'months' ? (
           <View
             accessible
-            accessibilityLabel={`${t.calendar.thisYear}: ${summary.days} ${summary.days === 1 ? t.calendar.dayLogged : t.calendar.daysLogged}, ${summary.workouts} ${summary.workouts === 1 ? t.calendar.workout : t.calendar.workouts}`}
+            accessibilityLabel={`${t.calendar.thisMonth}: ${monthSum.workouts} ${monthSum.workouts === 1 ? t.calendar.workout : t.calendar.workouts}, ${monthSum.kcal != null ? `${monthSum.kcal} ${t.calendar.kcalAvg}` : ''}, ${monthSum.steps != null ? `${monthSum.steps} ${t.calendar.stepsAvg}` : ''}`}
+            style={{ flexDirection: 'row', marginTop: 6, gap: 8 }}
+          >
+            <Stat value={fmtInt(monthSum.workouts)} label={monthSum.workouts === 1 ? t.calendar.workout : t.calendar.workouts} />
+            <Stat value={monthSum.kcal != null ? fmtInt(monthSum.kcal) : '—'} label={t.calendar.kcalAvg} color={kcalColor} />
+            <Stat value={monthSum.steps != null ? fmtInt(monthSum.steps) : '—'} label={t.calendar.stepsAvg} color={stepsColor} />
+          </View>
+        ) : (
+          <View
+            accessible
+            accessibilityLabel={`${t.calendar.thisYear}: ${yearSummary.days} ${yearSummary.days === 1 ? t.calendar.dayLogged : t.calendar.daysLogged}, ${yearSummary.workouts} ${yearSummary.workouts === 1 ? t.calendar.workout : t.calendar.workouts}`}
             style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', marginTop: 2 }}
           >
-            <Txt size={40} weight="light" num>
-              {fmtInt(summary.days)}
+            <Txt size={32} weight="light" num>
+              {fmtInt(yearSummary.days)}
             </Txt>
             <Txt size={14} opacity={O.muted}>
               {' '}
-              {summary.days === 1 ? t.calendar.dayLogged : t.calendar.daysLogged}
+              {yearSummary.days === 1 ? t.calendar.dayLogged : t.calendar.daysLogged}
               {'   ·   '}
             </Txt>
-            <Txt size={40} weight="light" num>
-              {fmtInt(summary.workouts)}
+            <Txt size={32} weight="light" num>
+              {fmtInt(yearSummary.workouts)}
             </Txt>
             <Txt size={14} opacity={O.muted}>
               {' '}
-              {summary.workouts === 1 ? t.calendar.workout : t.calendar.workouts}
+              {yearSummary.workouts === 1 ? t.calendar.workout : t.calendar.workouts}
             </Txt>
           </View>
-          <Legend th={th} />
-        </View>
+        )}
+        <Legend th={th} />
+      </View>
 
-        {years.map((y) => (
-          <View key={y} style={{ marginTop: 24 }}>
-            <Txt size={13} weight="semibold" style={{ paddingHorizontal: 24, marginBottom: 6 }} num>
-              {y}
-            </Txt>
-            <YearGrid year={y} entries={data.entries} today={today} selected={selected?.startsWith(String(y)) ? selected : null} onSelect={toggle} />
-            {selected?.startsWith(String(y)) && <DayCard date={selected} onMove={setSelected} today={today} />}
-          </View>
-        ))}
-      </Pressable>
-    </ScrollView>
+      <ScrollView
+        key={mode}
+        ref={scroll}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ paddingBottom: 40, flexGrow: 1 }}
+        onScrollBeginDrag={() => (pinned.current = false)}
+        onContentSizeChange={() => {
+          // Next frame: the new content has to be laid out before it can be scrolled to.
+          if (mode === 'months' && pinned.current) requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
+        }}
+      >
+        <Pressable onPress={() => setSelected(null)} accessible={false} style={{ flexGrow: 1, cursor: 'auto' } as any}>
+          {mode === 'months'
+            ? months.map(({ y, m }) => {
+                const prefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+                const sel = selected?.startsWith(prefix) ? selected : null;
+                return (
+                  <View key={prefix} style={{ marginTop: 20 }}>
+                    <MonthGrid year={y} month={m} entries={data.entries} today={today} selected={sel} onSelect={toggle} />
+                    {sel && <DayCard date={sel} onMove={setSelected} today={today} />}
+                  </View>
+                );
+              })
+            : years.map((y) => (
+                <View key={y} style={{ marginTop: 12 }}>
+                  <Txt size={13} weight="semibold" style={{ paddingHorizontal: 24, marginBottom: 6 }} num>
+                    {y}
+                  </Txt>
+                  <YearGrid year={y} entries={data.entries} today={today} selected={selected?.startsWith(String(y)) ? selected : null} onSelect={toggle} />
+                  {selected?.startsWith(String(y)) && <DayCard date={selected} onMove={setSelected} today={today} />}
+                </View>
+              ))}
+        </Pressable>
+      </ScrollView>
+    </View>
   );
 }
+
+function Stat({ value, label, color }: { value: string; label: string; color?: string }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Txt size={28} weight="light" num color={color} numberOfLines={1}>
+        {value}
+      </Txt>
+      <Txt size={12} opacity={O.muted} numberOfLines={1}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** Workouts plus average kcal and steps over the days that have them. */
+function monthSummary(entries: Record<DayKey, DayEntry>, y: number, m: number) {
+  const prefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+  let workouts = 0;
+  let kcal = 0;
+  let kcalDays = 0;
+  let steps = 0;
+  let stepDays = 0;
+  for (const e of Object.values(entries)) {
+    if (!e.date.startsWith(prefix)) continue;
+    if (didWorkout(e)) workouts++;
+    if (e.kcal != null) {
+      kcal += e.kcal;
+      kcalDays++;
+    }
+    if (e.steps != null) {
+      steps += e.steps;
+      stepDays++;
+    }
+  }
+  return { workouts, kcal: kcalDays ? Math.round(kcal / kcalDays) : null, steps: stepDays ? Math.round(steps / stepDays) : null };
+}
+
+const MonthGrid = memo(function MonthGrid({
+  year,
+  month,
+  entries,
+  today,
+  selected,
+  onSelect,
+}: {
+  year: number;
+  month: number;
+  entries: Record<DayKey, DayEntry>;
+  today: DayKey;
+  selected: DayKey | null;
+  onSelect: (k: DayKey) => void;
+}) {
+  const th = useTheme();
+  const { width } = useWindowDimensions();
+  const cellW = Math.floor((width - PAD * 2) / 7);
+  const days = daysInMonth(year, month);
+  const lead = weekdayMon(new Date(year, month, 1));
+  const sum = useMemo(() => monthSummary(entries, year, month), [entries, year, month]);
+  const line = [
+    `${sum.workouts} ${sum.workouts === 1 ? t.calendar.workout : t.calendar.workouts}`,
+    sum.kcal != null ? `${fmtInt(sum.kcal)} ${t.calendar.kcalAvg}` : null,
+    sum.steps != null ? `${fmtInt(sum.steps)} ${t.calendar.stepsAvg}` : null,
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
+
+  const cells: React.ReactNode[] = [];
+  for (let i = 0; i < lead; i++) cells.push(<View key={`b${i}`} style={{ width: cellW, height: 46 }} />);
+  for (let d = 1; d <= days; d++) {
+    const k = toKey(new Date(year, month, d));
+    const e = entries[k];
+    const future = k > today;
+    const spec = dotSpec(th, e, future);
+    const isToday = k === today;
+    const isSel = k === selected;
+    const sport = e?.sport === 'weights' ? t.today.sportWeights : e?.sport === 'other' ? e.sportName || t.today.sportOther : undefined;
+    cells.push(
+      <Pressable
+        key={k}
+        disabled={future}
+        onPress={() => onSelect(k)}
+        accessibilityRole="button"
+        accessibilityLabel={t.calendar.a11yDay(longDate(k), isLogged(e), sport)}
+        accessibilityState={{ selected: isSel, disabled: future }}
+        style={{ width: cellW, height: 46, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <View
+          style={{
+            width: 38,
+            height: 42,
+            borderRadius: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 4,
+            borderWidth: isSel || isToday ? 1.3 : 0,
+            borderColor: isSel ? th.fg : th.yellow,
+          }}
+        >
+          <Txt size={13} num weight={isToday ? 'semibold' : 'regular'} opacity={future ? O.ghost : isLogged(e) ? 1 : O.muted}>
+            {d}
+          </Txt>
+          <View style={{ width: 12, height: 12, alignItems: 'center', justifyContent: 'center' }}>
+            {spec && (
+              <View
+                style={{
+                  width: spec.r * 2,
+                  height: spec.r * 2,
+                  borderRadius: spec.r,
+                  backgroundColor: spec.fill,
+                  ...(spec.ring ? { borderWidth: 1, borderColor: spec.ring } : null),
+                }}
+              />
+            )}
+          </View>
+        </View>
+      </Pressable>,
+    );
+  }
+
+  return (
+    <View style={{ paddingHorizontal: PAD }}>
+      <Txt size={15} weight="semibold" accessibilityRole="header">
+        {monthLabel(year, month)}
+      </Txt>
+      <Txt size={12} opacity={O.faint} num style={{ marginTop: 2, marginBottom: 8 }}>
+        {line}
+      </Txt>
+      <View style={{ flexDirection: 'row' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        {t.weekdaysShort.map((w, i) => (
+          <Txt key={i} size={11} opacity={O.faint} style={{ width: cellW, textAlign: 'center' }}>
+            {w}
+          </Txt>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>{cells}</View>
+    </View>
+  );
+});
 
 function Legend({ th }: { th: Theme }) {
   const item = (label: string, e: DayEntry | undefined, ring?: boolean) => {

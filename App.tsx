@@ -231,9 +231,11 @@ function Root() {
             onScrollBeginDrag={() => (target.current = null)}
             scrollEventThrottle={32}
             style={{ flex: 1 }}
+            // Pages fill the pager's height so each screen's own scroller does the vertical scrolling.
+            contentContainerStyle={{ height: '100%' }}
           >
             {TABS.map((k, i) => (
-              <View key={k} style={{ width }} accessibilityElementsHidden={index !== i} importantForAccessibility={index === i ? 'auto' : 'no-hide-descendants'}>
+              <View key={k} style={{ width, height: '100%' }} accessibilityElementsHidden={index !== i} importantForAccessibility={index === i ? 'auto' : 'no-hide-descendants'}>
                 {mounted[k] && page(k)}
               </View>
             ))}
