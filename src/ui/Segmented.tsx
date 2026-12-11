@@ -27,7 +27,7 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected: sel, checked: sel }}
             style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: sel ? th.fg : 'transparent' }}
           >
-            <Txt size={14} weight={sel ? 'semibold' : 'regular'} color={sel ? th.bg : th.a(O.muted)}>
+            <Txt size={14} weight={sel ? 'medium' : 'regular'} color={sel ? th.bg : th.a(O.muted)}>
               {o.label}
             </Txt>
           </Pressable>

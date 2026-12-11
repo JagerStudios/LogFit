@@ -34,7 +34,7 @@ export function TabBar({ active, onPress, badge }: { active: TabKey; onPress: (k
               <Icon size={22} color={on ? th.fg : th.a(O.faint)} stroke={on ? 1.8 : 1.3} />
               {badge?.[k] && <View style={{ position: 'absolute', top: -1, right: -3, width: 7, height: 7, borderRadius: 4, backgroundColor: th.yellow }} />}
             </View>
-            <Txt size={11} weight={on ? 'semibold' : 'regular'} opacity={on ? 1 : O.faint}>
+            <Txt size={11} weight={on ? 'medium' : 'regular'} opacity={on ? 1 : O.faint}>
               {t.tabs[k]}
             </Txt>
           </Pressable>

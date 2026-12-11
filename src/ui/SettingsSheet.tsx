@@ -63,7 +63,7 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
       >
         <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 24 + insets.bottom, gap: 22 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Txt size={17} weight="semibold" accessibilityRole="header">
+            <Txt size={17} weight="medium" accessibilityRole="header">
               {t.settings.title}
             </Txt>
             <Pressable onPress={onClose} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -211,7 +211,7 @@ function Stepper({ label, text, onPress, disabled }: { label: string; text: stri
       accessibilityLabel={label}
       style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: th.a(O.line), alignItems: 'center', justifyContent: 'center' }}
     >
-      <Txt size={20} weight="light">
+      <Txt size={22} weight="light">
         {text}
       </Txt>
     </Pressable>
@@ -283,7 +283,7 @@ function AdminRow() {
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Txt size={15} weight="semibold">
+        <Txt size={15} weight="medium">
           {t.admin.open}
         </Txt>
         <Txt size={15} opacity={O.faint}>
@@ -331,11 +331,11 @@ function AccountRow() {
         <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: th.a(O.line) }}>
           {url && <Image source={{ uri: url }} style={{ width: 44, height: 44 }} accessibilityIgnoresInvertColors />}
         </View>
-        <Txt size={16} weight="semibold" style={{ flex: 1 }} numberOfLines={1}>
+        <Txt size={15} weight="medium" style={{ flex: 1 }} numberOfLines={1}>
           @{profile.username}
         </Txt>
         <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Txt size={14} weight={armed ? 'semibold' : 'regular'} color={armed ? th.red : th.a(O.muted)}>
+          <Txt size={14} weight={armed ? 'medium' : 'regular'} color={armed ? th.red : th.a(O.muted)}>
             {armed ? t.account.confirmSignOut : t.account.signOut}
           </Txt>
         </Pressable>
@@ -381,7 +381,7 @@ function DeleteAccount() {
   }
   return (
     <View style={{ gap: 10, borderWidth: 1, borderColor: th.red, borderRadius: 14, padding: 14 }}>
-      <Txt size={15} weight="semibold" color={th.red}>
+      <Txt size={15} weight="medium" color={th.red}>
         {t.account.deleteTitle}
       </Txt>
       <Txt size={13} opacity={O.muted}>
@@ -389,7 +389,7 @@ function DeleteAccount() {
       </Txt>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
         <Pressable onPress={confirm} disabled={busy} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Txt size={14} weight="semibold" color={th.red}>
+          <Txt size={14} weight="medium" color={th.red}>
             {busy ? t.account.deleting : t.account.deleteConfirm}
           </Txt>
         </Pressable>

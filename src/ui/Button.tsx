@@ -44,7 +44,7 @@ export function Button({
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {icon}
-          <Txt size={16} weight="semibold" color={primary ? th.bg : th.fg}>
+          <Txt size={15} weight="medium" color={primary ? th.bg : th.fg}>
             {label}
           </Txt>
         </View>

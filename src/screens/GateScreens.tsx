@@ -42,7 +42,7 @@ function Loading() {
 function ErrorView({ error, retry }: { error: Error; retry: () => void }) {
   return (
     <View style={{ flex: 1, padding: 32, justifyContent: 'center', gap: 16 }}>
-      <Txt size={17} weight="semibold">
+      <Txt size={17} weight="medium">
         {t.auth.offline}
       </Txt>
       <Txt size={13} opacity={O.muted} selectable>
@@ -103,7 +103,7 @@ function DevSignIn() {
   const input = { fontFamily: FONTS.regular, fontSize: 15, color: th.fg, borderBottomWidth: 1, borderBottomColor: th.a(O.line), paddingVertical: 8, minHeight: 44 } as const;
   return (
     <View style={{ gap: 8, marginTop: 20, padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: th.yellow }}>
-      <Txt size={12} weight="semibold" color={th.yellow}>
+      <Txt size={12} weight="medium" color={th.yellow}>
         DEV · test account
       </Txt>
       <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" placeholder="email" placeholderTextColor={th.a(O.faint)} style={input} accessibilityLabel="Test email" />
@@ -193,7 +193,7 @@ function Consent({ userId, profile, done, decline }: { userId: string; profile: 
   const link = (label: string, url: string) => (
     <Txt
       size={14}
-      weight="semibold"
+      weight="medium"
       accessibilityRole="link"
       onPress={() => Linking.openURL(url).catch((e) => console.error('open link failed', e))}
       style={{ textDecorationLine: 'underline' }}
@@ -212,7 +212,7 @@ function Consent({ userId, profile, done, decline }: { userId: string; profile: 
         style={{ maxHeight: '92%', backgroundColor: th.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: th.a(O.line) }}
       >
         <ScrollView contentContainerStyle={{ padding: 24, gap: 18 }}>
-          <Txt size={22} weight="semibold" accessibilityRole="header">
+          <Txt size={22} weight="medium" accessibilityRole="header">
             {t.consent.title}
           </Txt>
           <View style={{ gap: 10 }}>
@@ -328,7 +328,7 @@ export function Onboarding({ userId, profile, done, editing }: { userId: string;
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: editing ? 0 : 28, paddingBottom: 28, gap: 28 }}>
         {!editing && <View style={{ gap: 6, marginTop: 24 }}>
-          <Txt size={28} weight="semibold" accessibilityRole="header">
+          <Txt size={28} weight="medium" accessibilityRole="header">
             {t.onboarding.title}
           </Txt>
           <Txt size={15} opacity={O.muted}>
@@ -338,7 +338,7 @@ export function Onboarding({ userId, profile, done, editing }: { userId: string;
 
         <Pressable onPress={pick} accessibilityRole="button" accessibilityLabel={shownPhoto ? t.onboarding.changePhoto : t.onboarding.photo} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <View style={{ width: 88, height: 88, borderRadius: 44, borderWidth: 1, borderColor: th.a(O.line), overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-            {shownPhoto ? <Image source={{ uri: shownPhoto }} style={{ width: 88, height: 88 }} /> : <Txt size={32} weight="light" opacity={O.faint}>+</Txt>}
+            {shownPhoto ? <Image source={{ uri: shownPhoto }} style={{ width: 88, height: 88 }} /> : <Txt size={28} weight="light" opacity={O.faint}>+</Txt>}
           </View>
           <Txt size={15} weight="medium">
             {shownPhoto ? t.onboarding.changePhoto : t.onboarding.photo}
@@ -351,7 +351,7 @@ export function Onboarding({ userId, profile, done, editing }: { userId: string;
             <View style={{ alignSelf: 'stretch', gap: 10 }}>
               <Button
                 primary
-                label={`✓  ${t.onboarding.usePhoto}`}
+                label={t.onboarding.usePhoto}
                 onPress={() => {
                   setPhoto(candidate);
                   setCandidate(null);

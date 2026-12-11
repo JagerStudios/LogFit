@@ -26,7 +26,7 @@ const clock = (ms: number) => {
   return h ? `${h}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
 };
 /** min/km as m:ss, or — when too little distance to say. */
-const pace = (ms: number, m: number) => (m < 50 ? '—' : clock((ms / m) * 1000));
+const pace = (ms: number, m: number) => (m < 50 ? '-' : clock((ms / m) * 1000));
 const hm = (ms: number) => {
   const d = new Date(ms);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -74,13 +74,13 @@ export function WalkScreen({ active }: { active: boolean }) {
 
       <View pointerEvents="none" style={{ position: 'absolute', top: 12, left: 16, right: 16 }}>
         <View style={{ alignSelf: 'flex-start', backgroundColor: CARD, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 2 }}>
-          <Txt size={22} weight="semibold" color={SNOW} accessibilityRole="header">
+          <Txt size={22} weight="medium" color={SNOW} accessibilityRole="header">
             {t.walk.title}
           </Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <IconShoe size={16} color={SNOW} />
             <Txt size={14} color={SNOW} num>
-              {steps != null ? fmtInt(steps) : '—'}{' '}
+              {steps != null ? fmtInt(steps) : '-'}{' '}
               <Txt size={13} color={SNOW} style={{ opacity: O.muted }}>
                 {t.walk.today}
               </Txt>
@@ -173,7 +173,7 @@ export function WalkScreen({ active }: { active: boolean }) {
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <View style={{ flex: 1 }}>
-      <Txt size={26} weight="light" color={SNOW} num numberOfLines={1}>
+      <Txt size={28} weight="light" color={SNOW} num numberOfLines={1}>
         {value}
       </Txt>
       <Txt size={12} color={SNOW} style={{ opacity: O.muted }}>
@@ -206,7 +206,7 @@ function BigButton({ label, onPress, busy, icon }: { label: string; onPress: () 
       ) : (
         <>
           {icon && <IconShoe size={20} color={DARK.bg} />}
-          <Txt size={16} weight="semibold" color={DARK.bg}>
+          <Txt size={15} weight="medium" color={DARK.bg}>
             {label}
           </Txt>
         </>
@@ -226,7 +226,7 @@ function WalkRow({ w, selected, armed, onPress, onShare, onDelete }: { w: Walk; 
     >
       <View style={{ width: 3, alignSelf: 'stretch', marginVertical: 10, borderRadius: 2, backgroundColor: selected ? SNOW : 'transparent' }} />
       <View style={{ flex: 1 }}>
-        <Txt size={14} weight={selected ? 'semibold' : 'medium'} color={SNOW}>
+        <Txt size={14} weight={selected ? 'medium' : 'medium'} color={SNOW}>
           {shortDate(toKey(new Date(w.start)))} · {hm(w.start)}
         </Txt>
         <Txt size={12} color={SNOW} style={{ opacity: O.muted }} num>
@@ -236,14 +236,14 @@ function WalkRow({ w, selected, armed, onPress, onShare, onDelete }: { w: Walk; 
       </View>
       {selected && (
         <Pressable onPress={onShare} accessibilityRole="button" hitSlop={6} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
-          <Txt size={13} weight="semibold" color={SNOW}>
+          <Txt size={13} weight="medium" color={SNOW}>
             {t.walk.share}
           </Txt>
         </Pressable>
       )}
       {selected && (
         <Pressable onPress={onDelete} accessibilityRole="button" hitSlop={6} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
-          <Txt size={13} weight={armed ? 'semibold' : 'regular'} color={armed ? DARK.red : SNOW} style={{ opacity: armed ? 1 : O.muted }}>
+          <Txt size={13} weight={armed ? 'medium' : 'regular'} color={armed ? DARK.red : SNOW} style={{ opacity: armed ? 1 : O.muted }}>
             {armed ? t.walk.confirm : t.walk.delete}
           </Txt>
         </Pressable>

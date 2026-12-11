@@ -85,7 +85,7 @@ export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(funct
           onLayout={(ev) => setW(Math.ceil(ev.nativeEvent.layout.width))}
           style={{ position: 'absolute', opacity: 0 }}
         >
-          {text || '—'}
+          {text || '-'}
         </Txt>
         <TextInput
           ref={(r) => {
@@ -107,7 +107,7 @@ export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(funct
           }}
           keyboardType={kind === 'int' ? 'number-pad' : 'decimal-pad'}
           inputMode={kind === 'int' ? 'numeric' : 'decimal'}
-          placeholder="—"
+          placeholder="-"
           placeholderTextColor={th.a(O.line + 0.06)}
           accessibilityLabel={`${label}, ${unit}`}
           accessibilityHint={warn ? t.today.unusual : undefined}
@@ -116,7 +116,7 @@ export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(funct
           style={{
             fontFamily: FONTS.light,
             fontSize: size,
-            color: muted && !editing ? th.a(O.muted) : (color ?? th.fg),
+            color: muted && !editing ? th.a(O.muted) : th.fg,
             fontVariant: ['tabular-nums'],
             letterSpacing: -size * 0.02,
             padding: 0,
@@ -147,7 +147,8 @@ export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(funct
           {t.today.unusual}
         </Txt>
       ) : hint ? (
-        <Txt size={12} opacity={O.faint} style={{ marginTop: 2 }}>
+        // The goal colour lives on this small line, so the big number stays quiet.
+        <Txt size={12} color={color} opacity={color ? 1 : O.faint} style={{ marginTop: 2 }}>
           {hint}
         </Txt>
       ) : null}

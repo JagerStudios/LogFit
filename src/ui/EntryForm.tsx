@@ -151,7 +151,7 @@ function DeleteDay({ onDelete }: { onDelete: () => void }) {
       accessibilityLabel={armed ? t.today.confirmDelete : t.today.deleteDay}
       style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginTop: 16 }}
     >
-      <Txt size={14} weight={armed ? 'semibold' : 'regular'} color={armed ? th.red : th.a(O.muted)}>
+      <Txt size={13} weight={armed ? 'medium' : 'regular'} color={armed ? th.red : th.a(O.faint)}>
         {armed ? t.today.confirmDelete : t.today.deleteDay}
       </Txt>
     </Pressable>

@@ -91,7 +91,7 @@ export function ProfileScreen({ active }: { active: boolean }) {
         }
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 56 }}>
-          <Txt size={28} weight="semibold" accessibilityRole="header">
+          <Txt size={28} weight="medium" accessibilityRole="header">
             {t.tabs.profile}
           </Txt>
           <Pressable
@@ -111,7 +111,7 @@ export function ProfileScreen({ active }: { active: boolean }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <Avatar path={profile.avatarPath} name={profile.username} size={72} />
           <View style={{ flex: 1, gap: 4 }}>
-            <Txt size={20} weight="semibold" numberOfLines={1}>
+            <Txt size={22} weight="medium" numberOfLines={1}>
               @{profile.username}
             </Txt>
             {profile.instagram ? <InstagramChip handle={profile.instagram} /> : null}
@@ -261,14 +261,14 @@ function WeekTable({ rows }: { rows: { p: PublicProfile; me: boolean; s: WeekSta
   const { goals } = useStore().settings;
   const cols = t.profile.weekCols;
   // Narrow number columns so the name keeps most of the row.
-  const widths = [54, 44, 50, 50];
+  const widths = [54, 46, 56, 60];
   const cell = (i: number) => ({ width: widths[i], textAlign: 'right' as const });
   return (
     <View style={{ borderWidth: 1, borderColor: th.a(O.line), borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={{ flex: 1 }} />
         {[cols.steps, cols.weight, cols.kcal, cols.workouts].map((c, ci) => (
-          <Txt key={c} size={10} opacity={O.faint} style={cell(ci)} numberOfLines={2}>
+          <Txt key={c} size={11} opacity={O.faint} style={cell(ci)} numberOfLines={2}>
             {c}
           </Txt>
         ))}
@@ -280,23 +280,23 @@ function WeekTable({ rows }: { rows: { p: PublicProfile; me: boolean; s: WeekSta
           <View
             key={p.id}
             accessible
-            accessibilityLabel={`${i + 1}. ${name}: ${s.steps != null ? `${s.steps} ${t.units.steps}` : '—'}, ${cols.weight} ${w != null ? fmtDelta(w) : '—'}, ${cols.kcal} ${s.avgKcal ?? '—'}, ${cols.workouts} ${s.workouts}`}
+            accessibilityLabel={`${i + 1}. ${name}: ${s.steps != null ? `${s.steps} ${t.units.steps}` : '-'}, ${cols.weight} ${w != null ? fmtDelta(w) : '-'}, ${cols.kcal} ${s.avgKcal ?? '-'}, ${cols.workouts} ${s.workouts}`}
             style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: th.a(O.ghost) }}
           >
             <Txt size={13} opacity={O.faint} num style={{ width: 16 }}>
               {i + 1}
             </Txt>
-            <Txt size={14} weight={me ? 'semibold' : 'regular'} style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
+            <Txt size={14} weight={me ? 'medium' : 'regular'} style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
               {name}
             </Txt>
             <Txt size={13} num style={cell(0)} color={s.steps != null && s.steps / s.stepDays < goals.stepsMin ? th.red : undefined}>
-              {s.steps != null ? fmtInt(s.steps) : '—'}
+              {s.steps != null ? fmtInt(s.steps) : '-'}
             </Txt>
             <Txt size={13} num style={cell(1)} color={w == null || w === 0 ? undefined : w < 0 ? th.green : th.red}>
-              {w != null ? fmtDelta(w) : '—'}
+              {w != null ? fmtDelta(w) : '-'}
             </Txt>
             <Txt size={13} num style={cell(2)} color={s.avgKcal == null ? undefined : s.avgKcal > goals.kcalMax ? th.red : th.green}>
-              {s.avgKcal != null ? fmtInt(s.avgKcal) : '—'}
+              {s.avgKcal != null ? fmtInt(s.avgKcal) : '-'}
             </Txt>
             <Txt size={13} num style={cell(3)}>
               {s.workouts}
@@ -485,7 +485,7 @@ function FriendSheet({ person, onClose }: { person: PublicProfile | null; onClos
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <Avatar path={person.avatarPath} name={person.username} size={64} />
-            <Txt size={20} weight="medium" style={{ flex: 1 }} numberOfLines={1}>
+            <Txt size={22} weight="medium" style={{ flex: 1 }} numberOfLines={1}>
               @{person.username ?? '?'}
             </Txt>
           </View>
@@ -511,16 +511,16 @@ function FriendSheet({ person, onClose }: { person: PublicProfile | null; onClos
                 {t.profile.currentWeight}
               </Txt>
               <Txt size={28} weight="light" num>
-                {latest ? kg(latest.kg) : '—'}
+                {latest ? kg(latest.kg) : '-'}
               </Txt>
             </View>
           </View>
           {person.instagram ? <InstagramChip handle={person.instagram} /> : null}
 
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Stat label={t.profile.weekCols.steps} value={s.steps != null ? fmtInt(s.steps) : '—'} />
-            <Stat label={t.profile.weekCols.weight} value={s.weightChange != null ? fmtDelta(s.weightChange) : '—'} />
-            <Stat label={t.profile.weekCols.kcal} value={s.avgKcal != null ? fmtInt(s.avgKcal) : '—'} />
+            <Stat label={t.profile.weekCols.steps} value={s.steps != null ? fmtInt(s.steps) : '-'} />
+            <Stat label={t.profile.weekCols.weight} value={s.weightChange != null ? fmtDelta(s.weightChange) : '-'} />
+            <Stat label={t.profile.weekCols.kcal} value={s.avgKcal != null ? fmtInt(s.avgKcal) : '-'} />
             <Stat label={t.profile.weekCols.workouts} value={String(s.workouts)} />
           </View>
 
@@ -564,7 +564,7 @@ function FriendSheet({ person, onClose }: { person: PublicProfile | null; onClos
             accessibilityRole="button"
             style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginTop: 8 }}
           >
-            <Txt size={14} weight={armed ? 'semibold' : 'regular'} color={armed ? th.red : th.a(O.muted)}>
+            <Txt size={14} weight={armed ? 'medium' : 'regular'} color={armed ? th.red : th.a(O.muted)}>
               {armed ? t.profile.confirmRemove : t.profile.removeFriend}
             </Txt>
           </Pressable>

@@ -49,7 +49,7 @@ export function Sheet({
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, paddingTop: 12, paddingBottom: 4, minHeight: 56, gap: 8 }}>
-            <Txt size={17} weight="semibold" accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>
+            <Txt size={17} weight="medium" accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>
               {title ?? ''}
             </Txt>
             {right}

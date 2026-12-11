@@ -55,7 +55,7 @@ export function TodayScreen({ dark, onToggleTheme }: { dark: boolean; onToggleTh
 
       {!settings.notifAsked && Platform.OS !== 'web' && (
         <View style={{ borderWidth: 1, borderColor: th.a(O.line), borderRadius: 14, padding: 16, marginTop: 8, gap: 10 }}>
-          <Txt size={14} weight="semibold">
+          <Txt size={14} weight="medium">
             {t.notif.askTitle}
           </Txt>
           <Txt size={14} opacity={O.muted}>
@@ -81,7 +81,7 @@ export function TodayScreen({ dark, onToggleTheme }: { dark: boolean; onToggleTh
         <Pressable onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel={t.today.prevDay} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <IconChevron dir="left" size={18} color={th.a(O.muted)} />
         </Pressable>
-        <Txt size={13} weight={isToday ? 'regular' : 'semibold'} opacity={isToday ? O.faint : 1} accessibilityLiveRegion="polite">
+        <Txt size={13} weight={isToday ? 'regular' : 'medium'} opacity={isToday ? O.faint : 1} accessibilityLiveRegion="polite">
           {longDate(date)}
         </Txt>
         <Pressable
@@ -141,14 +141,14 @@ function WeightHeader({ date }: { date: string }) {
             onSubmitEditing={finish}
             keyboardType="decimal-pad"
             inputMode="decimal"
-            placeholder={latest ? fmtWeight(latest.kg).replace('.', DECIMAL_SEP) : '—'}
+            placeholder={latest ? fmtWeight(latest.kg).replace('.', DECIMAL_SEP) : '-'}
             placeholderTextColor={th.a(O.ghost + 0.1)}
             accessibilityLabel={`${t.today.weightLabel}, ${t.units.kg}`}
             maxFontSizeMultiplier={1.2}
             selectionColor={th.fg}
             style={{ fontFamily: FONTS.light, fontSize: 64, color: th.fg, padding: 0, fontVariant: ['tabular-nums'], letterSpacing: -1.5, minWidth: 120 }}
           />
-          <Txt size={20} opacity={O.muted}>
+          <Txt size={22} opacity={O.muted}>
             {t.units.kg}
           </Txt>
         </View>
@@ -168,13 +168,13 @@ function WeightHeader({ date }: { date: string }) {
               <AnimatedNumber size={64} weight="light">
                 {fmtWeight(latest.kg)}
               </AnimatedNumber>
-              <Txt size={20} opacity={O.muted}>
+              <Txt size={22} opacity={O.muted}>
                 {t.units.kg}
               </Txt>
             </View>
           ) : (
             <Txt size={64} weight="light" opacity={O.line + 0.06} num>
-              —
+              -
             </Txt>
           )}
         </Pressable>
@@ -234,7 +234,7 @@ function WeekStrip({ selected, onPick }: { selected: string; onPick: (k: string)
                 {spec.ring && <Circle cx={10} cy={10} r={spec.r + 2} stroke={spec.ring} strokeWidth={1} fill="none" />}
                 <Circle cx={10} cy={10} r={spec.r} fill={spec.fill} />
               </Svg>
-              <Txt size={11} opacity={sel ? 1 : O.faint} weight={sel ? 'semibold' : 'regular'}>
+              <Txt size={11} opacity={sel ? 1 : O.faint} weight={sel ? 'medium' : 'regular'}>
                 {t.weekdaysShort[(d.getDay() + 6) % 7]}
               </Txt>
               <View style={{ width: 12, height: 2, borderRadius: 1, backgroundColor: sel ? th.fg : 'transparent' }} />

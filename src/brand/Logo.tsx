@@ -16,7 +16,7 @@ export function Logo({ size = 22, withName = true, color }: { size?: number; wit
     <View accessible accessibilityRole="header" accessibilityLabel="LogFit" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <SvgXml xml={xml} width={size} height={size} />
       {withName && (
-        <Txt size={size * 0.8} weight="semibold" color={color} style={{ letterSpacing: -0.3 }}>
+        <Txt size={size * 0.8} weight="semibold" color={color} style={{ letterSpacing: size >= 32 ? -0.3 : 0 }}>
           LogFit
         </Txt>
       )}

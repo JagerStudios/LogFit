@@ -70,7 +70,7 @@ export function LogsScreen({ active }: { active: boolean }) {
 
   const header = (
     <View style={{ paddingTop: 16, paddingBottom: 12, gap: 4 }}>
-      <Txt size={28} weight="semibold" accessibilityRole="header">
+      <Txt size={28} weight="medium" accessibilityRole="header">
         {t.tabs.logs}
       </Txt>
       <Txt size={12} opacity={O.faint} style={{ fontFamily: MONO }} accessibilityElementsHidden importantForAccessibility="no">

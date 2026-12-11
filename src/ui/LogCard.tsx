@@ -70,7 +70,7 @@ export const LogCard = memo(function LogCard({
           </Txt>
           {showWho ? (
             <>
-              <Txt size={12} style={[mono, { fontWeight: '700' }]}>
+              <Txt size={12} style={mono}>
                 {who}
               </Txt>
               {mine && (
@@ -83,7 +83,7 @@ export const LogCard = memo(function LogCard({
               </Txt>
             </>
           ) : null}
-          <Txt size={12} opacity={showWho ? O.faint : 1} style={[mono, showWho ? null : { fontWeight: '700' }]}>
+          <Txt size={12} opacity={showWho ? O.faint : 1} style={mono}>
             {shortDate(it.date)}
           </Txt>
         </Txt>
@@ -100,7 +100,7 @@ export const LogCard = memo(function LogCard({
         >
           <View style={{ flexDirection: 'row' }}>
             {cs.map((c, i) => (
-              <Txt key={i} size={10} opacity={O.faint} style={[mono, { flex: COLS[i] }]} numberOfLines={1}>
+              <Txt key={i} size={11} opacity={O.faint} style={[mono, { flex: COLS[i] }]} numberOfLines={1}>
                 {c.label}
               </Txt>
             ))}
@@ -108,7 +108,7 @@ export const LogCard = memo(function LogCard({
           <View style={{ flexDirection: 'row' }}>
             {cs.map((c, i) => (
               <Txt key={i} size={13} color={c.text ? c.color : undefined} opacity={c.text ? 1 : O.ghost} style={[mono, { flex: COLS[i] }]} numberOfLines={1}>
-                {c.text ?? '—'}
+                {c.text ?? '-'}
               </Txt>
             ))}
           </View>

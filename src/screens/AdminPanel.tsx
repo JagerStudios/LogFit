@@ -13,7 +13,7 @@ import { shortDate } from '../lib/date';
 import { DECIMAL_SEP, fmtInt, fmtWeight } from '../lib/format';
 import { t } from '../i18n';
 
-const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
+const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '-');
 
 /** Two-tap destructive action: the first tap arms it for 3 s. Works on web too (no Alert). */
 function useArm() {
@@ -66,7 +66,7 @@ export function AdminPanel({ visible, onClose }: { visible: boolean; onClose: ()
               <Txt size={15}>{t.admin.back}</Txt>
             </Pressable>
           ) : (
-            <Txt size={20} weight="semibold" accessibilityRole="header">
+            <Txt size={22} weight="medium" accessibilityRole="header">
               {t.admin.title}
               {users ? (
                 <Txt size={13} opacity={O.faint}>
@@ -130,7 +130,7 @@ export function AdminPanel({ visible, onClose }: { visible: boolean; onClose: ()
                         {u.username ? `@${u.username}` : t.admin.noUsername}
                       </Txt>
                       <Txt size={12} opacity={O.faint} numberOfLines={1}>
-                        {u.email ?? '—'} · {u.provider ?? '—'}
+                        {u.email ?? '-'} · {u.provider ?? '-'}
                       </Txt>
                     </View>
                     <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -138,7 +138,7 @@ export function AdminPanel({ visible, onClose }: { visible: boolean; onClose: ()
                         {t.admin.days(u.daysLogged)}
                       </Txt>
                       <Txt size={11} opacity={O.faint} num>
-                        {u.lastEntry ? shortDate(u.lastEntry) : '—'}
+                        {u.lastEntry ? shortDate(u.lastEntry) : '-'}
                       </Txt>
                     </View>
                   </Pressable>
@@ -205,15 +205,15 @@ function UserDetail({ u, onDeleted }: { u: AdminUser; onDeleted: () => void }) {
   };
 
   const facts: [string, string][] = [
-    [t.admin.email, u.email ?? '—'],
-    [t.admin.provider, u.provider ?? '—'],
+    [t.admin.email, u.email ?? '-'],
+    [t.admin.provider, u.provider ?? '-'],
     [t.admin.joined, day(u.createdAt)],
     [t.admin.lastSignIn, day(u.lastSignInAt)],
-    [t.admin.birthDate, u.birthDate ?? '—'],
-    [t.admin.consent, u.consentVersion != null ? String(u.consentVersion) : '—'],
-    [t.admin.lastEntry, u.lastEntry ?? '—'],
+    [t.admin.birthDate, u.birthDate ?? '-'],
+    [t.admin.consent, u.consentVersion != null ? String(u.consentVersion) : '-'],
+    [t.admin.lastEntry, u.lastEntry ?? '-'],
     [t.profile.friends, String(u.friends)],
-    [t.profile.instagram, u.instagram ? `@${u.instagram}` : '—'],
+    [t.profile.instagram, u.instagram ? `@${u.instagram}` : '-'],
     ['ID', u.id],
   ];
   const mono = { fontFamily: MONO };
@@ -223,7 +223,7 @@ function UserDetail({ u, onDeleted }: { u: AdminUser; onDeleted: () => void }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Avatar path={u.avatarPath} name={u.username} size={64} />
         <View style={{ flex: 1 }}>
-          <Txt size={20} weight="semibold" numberOfLines={1}>
+          <Txt size={22} weight="medium" numberOfLines={1}>
             {u.username ? `@${u.username}` : t.admin.noUsername}
           </Txt>
           <Txt size={13} opacity={O.faint}>
@@ -258,7 +258,7 @@ function UserDetail({ u, onDeleted }: { u: AdminUser; onDeleted: () => void }) {
         </Txt>
         <View style={{ flexDirection: 'row', paddingVertical: 4 }}>
           {[t.admin.date, t.units.kg, t.units.kcal, t.units.steps, t.logs.workout].map((h, i) => (
-            <Txt key={h} size={10} opacity={O.faint} style={[mono, { flex: [1.3, 0.8, 0.9, 1, 1.3][i] }]} numberOfLines={1}>
+            <Txt key={h} size={11} opacity={O.faint} style={[mono, { flex: [1.3, 0.8, 0.9, 1, 1.3][i] }]} numberOfLines={1}>
               {h}
             </Txt>
           ))}
@@ -274,10 +274,10 @@ function UserDetail({ u, onDeleted }: { u: AdminUser; onDeleted: () => void }) {
           entries.map((e) => {
             const cells = [
               e.date.slice(2),
-              e.weightKg != null ? fmtWeight(e.weightKg).replace('.', DECIMAL_SEP) : '—',
-              e.kcal != null ? fmtInt(e.kcal) : '—',
-              e.steps != null ? fmtInt(e.steps) : '—',
-              e.sport === 'weights' ? t.today.sportWeights : e.sport === 'other' ? e.sportName || t.today.sportOther : '—',
+              e.weightKg != null ? fmtWeight(e.weightKg).replace('.', DECIMAL_SEP) : '-',
+              e.kcal != null ? fmtInt(e.kcal) : '-',
+              e.steps != null ? fmtInt(e.steps) : '-',
+              e.sport === 'weights' ? t.today.sportWeights : e.sport === 'other' ? e.sportName || t.today.sportOther : '-',
             ];
             const colors = [undefined, undefined, e.kcal == null ? undefined : e.kcal > settings.goals.kcalMax ? th.red : th.green, e.steps == null ? undefined : e.steps < settings.goals.stepsMin ? th.red : th.green, undefined];
             const on = armed === e.date;
@@ -289,7 +289,7 @@ function UserDetail({ u, onDeleted }: { u: AdminUser; onDeleted: () => void }) {
                   </Txt>
                 ))}
                 <Pressable onPress={() => delEntry(e.date)} accessibilityRole="button" accessibilityLabel={`${t.admin.deleteEntry} ${e.date}`} style={{ width: 72, minHeight: 40, alignItems: 'flex-end', justifyContent: 'center' }}>
-                  <Txt size={12} weight={on ? 'semibold' : 'regular'} color={on ? th.red : th.a(O.muted)}>
+                  <Txt size={12} weight={on ? 'medium' : 'regular'} color={on ? th.red : th.a(O.muted)}>
                     {on ? t.admin.confirm : t.admin.deleteEntry}
                   </Txt>
                 </Pressable>
@@ -309,7 +309,7 @@ function UserDetail({ u, onDeleted }: { u: AdminUser; onDeleted: () => void }) {
           {busy ? (
             <ActivityIndicator color={th.red} />
           ) : (
-            <Txt size={15} weight="semibold" color={armed === 'user' ? th.bg : th.red} style={{ textAlign: 'center' }}>
+            <Txt size={15} weight="medium" color={armed === 'user' ? th.bg : th.red} style={{ textAlign: 'center' }}>
               {armed === 'user' ? t.admin.deleteUserConfirm : t.admin.deleteUser}
             </Txt>
           )}

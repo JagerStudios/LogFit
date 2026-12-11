@@ -85,7 +85,7 @@ export function YearCalendar() {
         <Pressable disabled={!canPrev} onPress={() => move(-1)} accessibilityRole="button" accessibilityLabel={String(year - 1)} style={{ width: 44, height: 44, justifyContent: 'center', marginLeft: -6, opacity: canPrev ? 1 : O.ghost }}>
           <IconChevron dir="left" size={18} />
         </Pressable>
-        <Txt size={15} weight="semibold" num accessibilityRole="header">
+        <Txt size={15} weight="medium" num accessibilityRole="header">
           {year}
         </Txt>
         <Pressable disabled={!canNext} onPress={() => move(1)} accessibilityRole="button" accessibilityLabel={String(year + 1)} style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'flex-end', marginRight: -6, opacity: canNext ? 1 : O.ghost }}>
@@ -334,7 +334,7 @@ function DayCard({ date, today, onMove }: { date: DayKey; today: DayKey; onMove:
           <Pressable onPress={() => onMove(prev)} accessibilityRole="button" accessibilityLabel={longDate(prev)} style={{ width: 44, height: 44, justifyContent: 'center' }}>
             <IconChevron dir="left" size={20} />
           </Pressable>
-          <Txt size={15} weight="semibold" accessibilityRole="header">
+          <Txt size={15} weight="medium" accessibilityRole="header">
             {longDate(date)}
           </Txt>
           <Pressable

@@ -64,7 +64,7 @@ export function StatsScreen() {
           <Pressable onPress={() => move(-1)} accessibilityRole="button" accessibilityLabel={t.stats.prevMonth} style={{ width: 44, height: 44, justifyContent: 'center' }}>
             <IconChevron dir="left" />
           </Pressable>
-          <Txt size={16} weight="semibold" accessibilityRole="header" accessibilityLiveRegion="polite">
+          <Txt size={15} weight="medium" accessibilityRole="header" accessibilityLiveRegion="polite">
             {monthLabel(ym.y, ym.m)}
           </Txt>
           <Pressable
@@ -90,7 +90,7 @@ export function StatsScreen() {
               {month.points.length ? (
                 <>
                   <View accessible accessibilityLabel={`${t.stats.weight} ${fmtWeight(lastW.kg)} ${t.units.kg}${changeW != null ? `, ${fmtDelta(changeW)} ${t.stats.thisMonth}` : ''}`} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                    <AnimatedNumber size={36} weight="light">
+                    <AnimatedNumber size={40} weight="light">
                       {fmtWeight(lastW.kg)}
                     </AnimatedNumber>
                     <Txt size={14} opacity={O.muted} num>
@@ -198,7 +198,7 @@ function BarSection({
             <Txt size={14} opacity={O.muted}>
               {t.stats.avg}
             </Txt>
-            <AnimatedNumber size={36} weight="light">
+            <AnimatedNumber size={40} weight="light">
               {fmtInt(stat.avg)}
             </AnimatedNumber>
             <Txt size={14} opacity={O.muted} num>
