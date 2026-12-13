@@ -39,8 +39,41 @@ export async function signInWith(provider: Provider): Promise<boolean> {
   return true;
 }
 
-/** Dev-only: email + password test account (see .env.local). */
-export async function signInWithPassword(email: string, password: string) {
+/** Username + password accounts use a stand-in address on this domain; nothing is mailed to it. */
+export const PASSWORD_DOMAIN = 'u.jagerstudios.com';
+export const MIN_PASSWORD = 8;
+
+export class AuthError extends Error {
+  constructor(public code: 'taken' | 'wrong' | 'badName' | 'short') {
+    super(code);
+  }
+}
+
+/** Sign in with a username (or, for older test accounts, an email address) and password. */
+export async function signInWithPassword(login: string, password: string) {
+  const name = login.trim();
+  let email = name.includes('@') ? name : null;
+  if (!email) {
+    const { data, error } = await supabase.rpc('login_email', { name });
+    if (error) throw error;
+    email = (data as string | null) ?? `${name.toLowerCase()}@${PASSWORD_DOMAIN}`;
+  }
   const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error?.code === 'invalid_credentials') throw new AuthError('wrong');
   if (error) throw error;
+}
+
+/** Creates a username + password account and signs in. */
+export async function signUpWithPassword(username: string, password: string) {
+  const name = username.trim();
+  if (!/^[A-Za-z0-9_.]{3,20}$/.test(name)) throw new AuthError('badName');
+  if (password.length < MIN_PASSWORD) throw new AuthError('short');
+  const { data: free, error: fe } = await supabase.rpc('username_available', { name });
+  if (fe) throw fe;
+  if (!free) throw new AuthError('taken');
+  // The username goes in as metadata; the sign-up trigger puts it on the profile.
+  const { data, error } = await supabase.auth.signUp({ email: `${name.toLowerCase()}@${PASSWORD_DOMAIN}`, password, options: { data: { username: name } } });
+  if (error?.code === 'user_already_exists') throw new AuthError('taken');
+  if (error) throw error;
+  if (!data.session) throw new Error('Sign-up needs email confirmation turned off in Supabase Auth.');
 }

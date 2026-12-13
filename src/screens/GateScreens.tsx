@@ -6,7 +6,8 @@ import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
 import { Txt, FONTS } from '../ui/Txt';
 import { useTheme, O } from '../ui/theme';
-import { signInWith, signInWithPassword, type Provider } from '../lib/auth';
+import { AuthError, signInWith, signInWithPassword, signUpWithPassword, type Provider } from '../lib/auth';
+import { Segmented } from '../ui/Segmented';
 import { AUTH_PROVIDERS, CONSENT_VERSION, LEGAL } from '../config';
 import { IconCheck } from '../ui/Icons';
 import type { GateState } from '../data/account';
@@ -72,7 +73,7 @@ function SignIn() {
   };
 
   return (
-    <View style={{ flex: 1, paddingHorizontal: 28, justifyContent: 'space-between', paddingBottom: 24 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, paddingHorizontal: 28, justifyContent: 'space-between', paddingBottom: 24 }}>
       <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
         <Logo size={44} />
         <Txt size={17} opacity={O.muted} style={{ maxWidth: 300 }}>
@@ -87,45 +88,94 @@ function SignIn() {
             {err}
           </Txt>
         )}
-        {__DEV__ ? <DevSignIn /> : null}
+        <PasswordSignIn />
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
-/** Only in development builds: sign in with a test account created in the Supabase dashboard. */
-function DevSignIn() {
+/** Username + password, behind a quiet link so Google stays the main way in. */
+function PasswordSignIn() {
   const th = useTheme();
-  const [email, setEmail] = useState(process.env.EXPO_PUBLIC_DEV_EMAIL ?? '');
+  const [open, setOpen] = useState(!!process.env.EXPO_PUBLIC_DEV_EMAIL);
+  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [name, setName] = useState(process.env.EXPO_PUBLIC_DEV_EMAIL ?? '');
   const [password, setPassword] = useState(process.env.EXPO_PUBLIC_DEV_PASSWORD ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const input = { fontFamily: FONTS.regular, fontSize: 15, color: th.fg, borderBottomWidth: 1, borderBottomColor: th.a(O.line), paddingVertical: 8, minHeight: 44 } as const;
+
+  if (!open)
+    return (
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Txt size={14} opacity={O.muted}>
+          {t.auth.withUsername}
+        </Txt>
+      </Pressable>
+    );
+
+  const submit = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      if (mode === 'up') await signUpWithPassword(name, password);
+      else await signInWithPassword(name, password);
+    } catch (e) {
+      if (e instanceof AuthError) setErr(t.auth[e.code]);
+      else {
+        console.error('password sign-in failed', e);
+        setErr(`${t.auth.failed} ${(e as Error).message}`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <View style={{ gap: 8, marginTop: 20, padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: th.yellow }}>
-      <Txt size={12} weight="medium" color={th.yellow}>
-        DEV · test account
-      </Txt>
-      <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" placeholder="email" placeholderTextColor={th.a(O.faint)} style={input} accessibilityLabel="Test email" />
-      <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="password" placeholderTextColor={th.a(O.faint)} style={input} accessibilityLabel="Test password" />
-      <Button
-        label="Sign in (dev)"
-        busy={busy}
-        onPress={async () => {
-          setBusy(true);
+    <View style={{ gap: 8, marginTop: 8 }}>
+      <Segmented
+        options={[
+          { value: 'in', label: t.auth.signIn },
+          { value: 'up', label: t.auth.signUp },
+        ]}
+        value={mode}
+        onChange={(m) => {
+          setMode(m);
           setErr(null);
-          try {
-            await signInWithPassword(email.trim(), password);
-          } catch (e) {
-            console.error('dev sign-in failed', e);
-            setErr((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
         }}
       />
+      <TextInput
+        value={name}
+        onChangeText={setName}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete={mode === 'up' ? 'username-new' : 'username'}
+        textContentType="username"
+        placeholder={t.auth.username}
+        placeholderTextColor={th.a(O.faint)}
+        style={input}
+        accessibilityLabel={t.auth.username}
+      />
+      <TextInput
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
+        textContentType={mode === 'up' ? 'newPassword' : 'password'}
+        placeholder={t.auth.password}
+        placeholderTextColor={th.a(O.faint)}
+        style={input}
+        accessibilityLabel={t.auth.password}
+        onSubmitEditing={submit}
+      />
+      {mode === 'up' && (
+        <Txt size={12} opacity={O.muted}>
+          {t.auth.passwordHint}
+        </Txt>
+      )}
+      <Button label={mode === 'up' ? t.auth.signUp : t.auth.signIn} busy={busy} disabled={busy || !name.trim() || !password} onPress={submit} />
       {err && (
-        <Txt size={12} color={th.red} selectable>
+        <Txt size={13} color={th.red} selectable>
           {err}
         </Txt>
       )}
