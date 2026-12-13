@@ -8,7 +8,7 @@ import { Txt } from './Txt';
 import { useTheme, O } from './theme';
 import { SmallButton } from './SmallButton';
 import { parseImport, pickTextFile, shareFile, toCSV, toJSON } from '../lib/io';
-import { requestReminderPermission } from '../lib/notify';
+import { learnedTime, requestReminderPermission } from '../lib/notify';
 import { todayKey } from '../lib/date';
 import Constants from 'expo-constants';
 import { useAccount } from '../data/account';
@@ -23,12 +23,46 @@ import { AdminPanel } from '../screens/AdminPanel';
 
 const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
 
+function SwitchRow({ label, hint, value, disabled, onChange }: { label: string; hint: string; value: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  const th = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, gap: 12, opacity: disabled ? O.faint : 1 }}>
+      <View style={{ flex: 1 }}>
+        <Txt size={15}>{label}</Txt>
+        <Txt size={13} opacity={O.muted}>
+          {hint}
+        </Txt>
+      </View>
+      <Switch
+        value={value}
+        disabled={disabled}
+        onValueChange={onChange}
+        trackColor={{ false: th.a(O.line), true: th.fg }}
+        thumbColor={th.bg}
+        // react-native-web only: otherwise the active thumb is teal.
+        {...({ activeThumbColor: th.bg } as object)}
+        ios_backgroundColor={th.a(O.line)}
+        accessibilityLabel={label}
+      />
+    </View>
+  );
+}
+
 export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const th = useTheme();
   const insets = useSafeAreaInsets();
   const { settings, updateSettings, data, replaceEntries } = useStore();
   const [msg, setMsg] = useState<string | null>(null);
   const r = settings.reminder;
+  const [learned, setLearned] = useState<string | null>(null);
+  useEffect(() => {
+    if (visible) learnedTime().then(setLearned, (e) => console.error('learnedTime failed', e));
+  }, [visible]);
+  const auto = settings.learnTime && !!learned;
+  const notifSwitch = async (patch: Partial<typeof settings>, on: boolean) => {
+    if (on) await requestReminderPermission();
+    updateSettings({ ...patch, notifAsked: true });
+  };
 
   const shiftTime = (mins: number) => {
     const total = (((r.hour * 60 + r.minute + mins) % 1440) + 1440) % 1440;
@@ -119,38 +153,39 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
                 accessibilityLabel={t.settings.reminder}
               />
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: r.enabled ? 1 : O.faint }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: r.enabled && !auto ? 1 : O.faint }}>
               <Txt size={15} opacity={O.muted}>
                 {t.settings.reminderTime}
               </Txt>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Stepper label={t.settings.earlier} text="−" onPress={() => shiftTime(-15)} disabled={!r.enabled} />
+                <Stepper label={t.settings.earlier} text="−" onPress={() => shiftTime(-15)} disabled={!r.enabled || auto} />
                 <Txt size={22} weight="light" num style={{ width: 72, textAlign: 'center' }} accessibilityLiveRegion="polite">
-                  {`${pad(r.hour)}:${pad(r.minute)}`}
+                  {auto ? learned : `${pad(r.hour)}:${pad(r.minute)}`}
                 </Txt>
-                <Stepper label={t.settings.later} text="+" onPress={() => shiftTime(15)} disabled={!r.enabled} />
+                <Stepper label={t.settings.later} text="+" onPress={() => shiftTime(15)} disabled={!r.enabled || auto} />
               </View>
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Txt size={15}>{t.settings.weekly}</Txt>
-                <Txt size={13} opacity={O.muted}>
-                  {t.settings.weeklyHint}
-                </Txt>
-              </View>
-              <Switch
-                value={settings.weekly}
-                onValueChange={async (weekly) => {
-                  if (weekly) await requestReminderPermission();
-                  updateSettings({ weekly, notifAsked: true });
-                }}
-                trackColor={{ false: th.a(O.line), true: th.fg }}
-                thumbColor={th.bg}
-                {...({ activeThumbColor: th.bg } as object)}
-                ios_backgroundColor={th.a(O.line)}
-                accessibilityLabel={t.settings.weekly}
-              />
-            </View>
+            <SwitchRow
+              label={t.settings.learnTime}
+              hint={t.settings.learnHint(learned)}
+              value={settings.learnTime}
+              disabled={!r.enabled}
+              onChange={(learnTime) => updateSettings({ learnTime })}
+            />
+            <SwitchRow
+              label={t.settings.weightNudge}
+              hint={t.settings.weightNudgeHint}
+              value={settings.weightNudge}
+              disabled={!r.enabled}
+              onChange={(weightNudge) => updateSettings({ weightNudge })}
+            />
+            <SwitchRow label={t.settings.weekly} hint={t.settings.weeklyHint} value={settings.weekly} onChange={(weekly) => notifSwitch({ weekly }, weekly)} />
+            <SwitchRow
+              label={t.settings.friendNotifs}
+              hint={t.settings.friendNotifsHint}
+              value={settings.friendNotifs}
+              onChange={(friendNotifs) => notifSwitch({ friendNotifs }, friendNotifs)}
+            />
           </View>
 
           <View style={{ gap: 10 }}>

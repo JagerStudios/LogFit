@@ -16,6 +16,10 @@ export const defaultSettings = (): Settings => ({
   weightUnit: 'kg',
   reminder: { ...DEFAULT_REMINDER },
   weekly: true,
+  learnTime: true,
+  weightNudge: true,
+  friendNotifs: true,
+  unlocked: {},
   notifAsked: false,
   goals: { ...GOALS },
 });
@@ -26,7 +30,7 @@ export async function loadAll(): Promise<{ data: LogData; settings: Settings }> 
   const data = d ? (JSON.parse(d) as LogData) : emptyData();
   const saved = s ? (JSON.parse(s) as Partial<Settings>) : {};
   const defaults = defaultSettings();
-  const settings = { ...defaults, ...saved, goals: { ...defaults.goals, ...saved.goals } };
+  const settings = { ...defaults, ...saved, goals: { ...defaults.goals, ...saved.goals }, unlocked: { ...defaults.unlocked, ...saved.unlocked } };
   return { data, settings };
 }
 

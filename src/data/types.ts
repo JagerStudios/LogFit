@@ -20,6 +20,7 @@ export interface LogData {
 }
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+export type Unlockable = 'walk' | 'stats';
 
 export interface Settings {
   theme: ThemeMode;
@@ -27,6 +28,14 @@ export interface Settings {
   reminder: { enabled: boolean; hour: number; minute: number };
   /** Sunday-evening summary notification of the week. */
   weekly: boolean;
+  /** Move the daily reminder to just after the time the user usually logs. */
+  learnTime: boolean;
+  /** A morning nudge after 7 days without a weight. */
+  weightNudge: boolean;
+  /** Notifications about friend requests and what friends logged (checked in the background). */
+  friendNotifs: boolean;
+  /** Features opened by logging: 'new' until the tab is first visited. Absent = locked. */
+  unlocked: Partial<Record<Unlockable, 'new' | 'seen'>>;
   notifAsked: boolean;
   /** Calories above kcalMax and steps below stepsMin are shown in red. */
   goals: Goals;

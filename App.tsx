@@ -12,8 +12,8 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { DataProvider, useStore } from './src/data/store';
 import { loadAll } from './src/data/storage';
-import type { LogData, Settings } from './src/data/types';
-import { isComplete } from './src/data/types';
+import type { LogData, Settings, Unlockable } from './src/data/types';
+import { isComplete, isLogged } from './src/data/types';
 import { ThemeProvider, useResolvedDark, DARK, LIGHT } from './src/ui/theme';
 import { NavCtx, TABS, type TabKey } from './src/ui/nav';
 import { TabBar } from './src/ui/TabBar';
@@ -26,7 +26,13 @@ import { LogsScreen } from './src/screens/LogsScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { FriendsProvider, useFriends } from './src/data/friends';
 import { StepsProvider } from './src/data/steps';
-import { onReminderTap, rescheduleReminders, weeklyKey } from './src/lib/notify';
+import { LockedScreen } from './src/screens/LockedScreen';
+import { onReminderTap, recordLogTime, rescheduleReminders, weeklyKey } from './src/lib/notify';
+import { UNLOCK_AT, loggedDays } from './src/lib/unlocks';
+import { useIsAdmin } from './src/data/admin';
+import { hasWalks } from './src/data/walks';
+import { setFriendChecks } from './src/lib/friendNotify';
+import { useAccount } from './src/data/account';
 import { todayKey } from './src/lib/date';
 import { Txt } from './src/ui/Txt';
 import { AccountGate, type GateState } from './src/data/account';
@@ -167,28 +173,85 @@ function Root() {
     if (i !== index && Math.abs(x - i * width) < width * 0.1) setIndex(i);
   };
 
-  // Reminders: reschedule on launch, settings change, and when today's log becomes (in)complete.
+  // Tabs that open after some logged days. Admins (and the Play reviewer account) always see them.
+  const admin = useIsAdmin();
+  const nLogged = loggedDays(data.entries);
+  const unlocked = settings.unlocked;
+  const isLocked = (f: Unlockable) => !admin && !unlocked[f];
+  useEffect(() => {
+    const add: Partial<Record<Unlockable, 'new' | 'seen'>> = {};
+    (Object.keys(UNLOCK_AT) as Unlockable[]).forEach((f) => {
+      if (!unlocked[f] && nLogged >= UNLOCK_AT[f]) add[f] = 'new';
+    });
+    if (Object.keys(add).length) updateSettings({ unlocked: { ...unlocked, ...add } });
+  }, [nLogged, unlocked, updateSettings]);
+  // Someone who already walked before the gate keeps the tab.
+  useEffect(() => {
+    if (unlocked.walk) return;
+    hasWalks()
+      .then((has) => has && updateSettings({ unlocked: { ...unlocked, walk: 'seen' } }))
+      .catch((e) => console.error('hasWalks failed', e));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Opening a newly unlocked tab clears its dot.
+  const activeTab = TABS[index];
+  useEffect(() => {
+    if ((activeTab === 'walk' || activeTab === 'stats') && unlocked[activeTab] === 'new') updateSettings({ unlocked: { ...unlocked, [activeTab]: 'seen' } });
+  }, [activeTab, unlocked, updateSettings]);
+
+  // Reminders: re-planned on launch, on settings changes and whenever today's log changes.
   const today = todayKey();
-  const completeToday = isComplete(data.entries[today]);
+  const te = data.entries[today];
+  const loggedToday = isLogged(te);
+  const todaySig = [te?.kcal != null, te?.steps != null, te?.sport != null, te?.weightKg != null, isComplete(te)].join();
   const dataRef = useRef(data);
   dataRef.current = data;
   // The weekly summary's text is fixed at schedule time, so its numbers are a trigger too.
   const week = settings.weekly ? weeklyKey(data) : '';
+  const unlockSig = Object.keys(unlocked).sort().join();
+  useEffect(() => {
+    if (loggedToday) recordLogTime(today).catch((e) => console.error('recordLogTime failed', e));
+  }, [loggedToday, today]);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   useEffect(() => {
     const id = setTimeout(() => {
-      rescheduleReminders(settings, dataRef.current).catch((e) => console.error('rescheduleReminders failed', e));
+      rescheduleReminders(settingsRef.current, dataRef.current).catch((e) => console.error('rescheduleReminders failed', e));
     }, 1500);
     return () => clearTimeout(id);
-  }, [settings.reminder.enabled, settings.reminder.hour, settings.reminder.minute, settings.notifAsked, settings.weekly, completeToday, today, week]);
+  }, [
+    settings.reminder.enabled,
+    settings.reminder.hour,
+    settings.reminder.minute,
+    settings.notifAsked,
+    settings.weekly,
+    settings.learnTime,
+    settings.weightNudge,
+    todaySig,
+    today,
+    week,
+    unlockSig,
+    nLogged,
+  ]);
 
   useEffect(
     () =>
-      onReminderTap(() => {
-        go('today');
-        requestFocus();
-      }),
+      onReminderTap(
+        (day) => {
+          go('today');
+          requestFocus(day);
+        },
+        () => go('profile'),
+      ),
     [go, requestFocus],
   );
+
+  // Friend notifications: a background check while signed in with the setting on.
+  const account = useAccount();
+  const signedIn = !!account?.userId;
+  useEffect(() => {
+    setFriendChecks(signedIn && settings.friendNotifs && settings.notifAsked).catch((e) => console.error('setFriendChecks failed', e));
+  }, [signedIn, settings.friendNotifs, settings.notifAsked]);
 
   // Re-render on return to foreground so "today" rolls over at local midnight.
   useEffect(() => {
@@ -201,13 +264,13 @@ function Root() {
       case 'logs':
         return <LogsScreen active={index === TABS.indexOf('logs')} />;
       case 'walk':
-        return <WalkScreen active={index === TABS.indexOf('walk')} />;
+        return isLocked('walk') ? <LockedScreen feature="walk" /> : <WalkScreen active={index === TABS.indexOf('walk')} />;
       case 'today':
         return <TodayScreen dark={dark} onToggleTheme={() => updateSettings({ theme: dark ? 'light' : 'dark' })} />;
       case 'profile':
         return <ProfileScreen active={index === TABS.indexOf('profile')} />;
       case 'stats':
-        return <StatsScreen />;
+        return isLocked('stats') ? <LockedScreen feature="stats" /> : <StatsScreen />;
     }
   };
 
@@ -243,7 +306,12 @@ function Root() {
               </View>
             ))}
           </ScrollView>
-          <TabBar active={TABS[index]} onPress={go} badge={{ profile: !!friends?.incoming.length }} />
+          <TabBar
+            active={TABS[index]}
+            onPress={go}
+            badge={{ profile: !!friends?.incoming.length, walk: unlocked.walk === 'new', stats: unlocked.stats === 'new' }}
+            locked={{ walk: isLocked('walk'), stats: isLocked('stats') }}
+          />
           {fadeFrom && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: fadeFrom, opacity: fade }} />}
         </SafeAreaView>
         <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />

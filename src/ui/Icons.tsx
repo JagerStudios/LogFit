@@ -8,6 +8,7 @@ import {
   CircleDot,
   Footprints,
   Heart,
+  LockKeyhole,
   Moon,
   SlidersHorizontal,
   SquareTerminal,
@@ -49,6 +50,7 @@ export const IconShoe = make(Footprints);
 export const IconLogs = make(SquareTerminal);
 export const IconProfile = make(UserRound);
 export const IconUserPlus = make(UserPlus);
+export const IconLock = make(LockKeyhole, 10);
 const Left = make(ChevronLeft);
 const Right = make(ChevronRight);
 

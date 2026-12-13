@@ -22,7 +22,9 @@ interface Store {
   replaceEntries: (entries: Record<DayKey, DayEntry>) => void;
   /** Lets a notification tap ask Today to focus its first empty field. */
   focusNonce: number;
-  requestFocus: () => void;
+  /** Day the last focus request asked Today to show (null = today). */
+  focusDay: DayKey | null;
+  requestFocus: (day?: DayKey | null) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -52,6 +54,7 @@ export function DataProvider({
   const [data, setData] = useState(initialData);
   const [settings, setSettings] = useState(initialSettings);
   const [focusNonce, setFocusNonce] = useState(0);
+  const [focusDay, setFocusDay] = useState<DayKey | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
 
@@ -145,11 +148,14 @@ export function DataProvider({
     return [...seen.values()].slice(0, 6);
   }, [data.entries]);
 
-  const requestFocus = useCallback(() => setFocusNonce((n) => n + 1), []);
+  const requestFocus = useCallback((day?: DayKey | null) => {
+    setFocusDay(day ?? null);
+    setFocusNonce((n) => n + 1);
+  }, []);
 
   const value = useMemo(
-    () => ({ data, settings, weights, sportNames, updateEntry, deleteEntry, updateSettings, replaceEntries, focusNonce, requestFocus }),
-    [data, settings, weights, sportNames, updateEntry, deleteEntry, updateSettings, replaceEntries, focusNonce, requestFocus],
+    () => ({ data, settings, weights, sportNames, updateEntry, deleteEntry, updateSettings, replaceEntries, focusNonce, focusDay, requestFocus }),
+    [data, settings, weights, sportNames, updateEntry, deleteEntry, updateSettings, replaceEntries, focusNonce, focusDay, requestFocus],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

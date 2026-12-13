@@ -28,6 +28,11 @@ async function loadWalks(): Promise<Walk[]> {
   return s ? (JSON.parse(s) as Walk[]) : [];
 }
 
+/** True when this phone has a saved walk or one in progress (users from before the Walk tab was gated). */
+export async function hasWalks(): Promise<boolean> {
+  return (await loadWalks()).length > 0 || (await loadActive()) != null;
+}
+
 async function saveWalks(ws: Walk[]) {
   await AsyncStorage.setItem(KEY, JSON.stringify(ws));
 }

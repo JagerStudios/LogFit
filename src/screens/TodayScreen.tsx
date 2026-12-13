@@ -20,7 +20,7 @@ import { t } from '../i18n';
 
 export function TodayScreen({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
   const th = useTheme();
-  const { focusNonce, settings, updateSettings } = useStore();
+  const { focusNonce, focusDay, settings, updateSettings } = useStore();
   const { openSettings } = useNav();
   const form = useRef<EntryFormHandle>(null);
   const today = todayKey();
@@ -35,8 +35,9 @@ export function TodayScreen({ dark, onToggleTheme }: { dark: boolean; onToggleTh
 
   useEffect(() => {
     if (!focusNonce) return;
-    setPicked(null);
+    setPicked(focusDay && focusDay < todayKey() ? focusDay : null);
     setTimeout(() => form.current?.focusFirstEmpty(), 300);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusNonce]);
 
   return (
