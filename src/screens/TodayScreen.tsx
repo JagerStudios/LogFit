@@ -10,8 +10,9 @@ import { useTheme, O } from '../ui/theme';
 import { useNav } from '../ui/nav';
 import { dotSpec, isWeighIn } from '../ui/dots';
 import { addDays, fromKey, longDate, toKey, todayKey, weekdayMon } from '../lib/date';
-import { stepStreak } from '../lib/streak';
+import { logStreak } from '../lib/streak';
 import { requestReminderPermission } from '../lib/notify';
+import { DayDone } from '../ui/DayDone';
 import { SmallButton } from '../ui/SmallButton';
 import { t } from '../i18n';
 
@@ -112,6 +113,7 @@ export function TodayScreen() {
       <View style={{ height: 1, backgroundColor: th.a(O.line), marginBottom: 6 }} />
       {/* Weight is weekly: it has its own card (WeighIn) and stays editable in the calendar. */}
       <EntryForm ref={form} key={date} date={date} />
+      {isToday && <DayDone key={`done-${today}`} date={today} />}
 
       <WeekStrip selected={date} onPick={(k) => setPicked(k === today ? null : k)} />
     </ScrollView>
@@ -120,10 +122,11 @@ export function TodayScreen() {
 
 function WeekStrip({ selected, onPick }: { selected: string; onPick: (k: string) => void }) {
   const th = useTheme();
-  const { data, settings } = useStore();
+  const { data } = useStore();
   const { go } = useNav();
-  const today = fromKey(todayKey());
-  const streak = stepStreak(data.entries, settings.goals.stepsMin, todayKey());
+  const todayStr = todayKey();
+  const today = fromKey(todayStr);
+  const streak = logStreak(data.entries, todayStr);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const W = 40;
   return (
@@ -175,6 +178,11 @@ function WeekStrip({ selected, onPick }: { selected: string; onPick: (k: string)
           </Txt>
         ) : null}
       </Txt>
+      {streak.current > 0 && (
+        <Txt size={12} opacity={O.faint} style={{ marginTop: 2 }}>
+          {streak.restUsed ? t.today.restUsed : t.today.restFree}
+        </Txt>
+      )}
     </View>
   );
 }

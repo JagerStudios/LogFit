@@ -5,7 +5,7 @@ import type { DayEntry, LogData, Settings } from '../data/types';
 import { isComplete, isLogged } from '../data/types';
 import { addDays, fromKey, toKey, type DayKey } from './date';
 import { fmtDelta, fmtInt } from './format';
-import { weekSummary } from './streak';
+import { logStreak, weekSummary } from './streak';
 import { nextUnlock } from './unlocks';
 import { t } from '../i18n';
 
@@ -133,13 +133,6 @@ const list = (fs: Field[]) => {
   return words.length > 1 ? `${words.slice(0, -1).join(', ')}${t.notif.and}${words[words.length - 1]}` : words[0];
 };
 
-/** Days in a row with something logged, ending on `day`. */
-function runEnding(entries: Record<DayKey, DayEntry>, day: DayKey): number {
-  let n = 0;
-  for (let d = fromKey(day); isLogged(entries[toKey(d)]); d = addDays(d, -1)) n++;
-  return n;
-}
-
 const daysBetween = (a: DayKey, b: DayKey) => Math.round((fromKey(b).getTime() - fromKey(a).getTime()) / 86_400_000);
 
 interface Planned {
@@ -194,7 +187,7 @@ export function planReminders(settings: Settings, data: LogData, m: Meta, now: D
       if (m.ignored >= 3 && i % 2 === 1) continue;
       if (i === 0 && isLogged(e)) body = t.notif.todayLeft(list(missing(e)));
       else {
-        const run = runEnding(entries, toKey(addDays(date, -1)));
+        const run = logStreak(entries, day).current;
         body = run >= 2 ? t.notif.streak(run) : i === 0 ? t.notif.todayNone : t.notif.body;
       }
       if (unlock && unlock.left > 0 && unlock.left <= 3 && !(i === 0 && isLogged(e)) && i < 2)

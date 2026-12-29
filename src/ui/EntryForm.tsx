@@ -8,11 +8,23 @@ import { useTheme, O } from './theme';
 import { useStore } from '../data/store';
 import { useSteps } from '../data/steps';
 import type { DayEntry, SportType } from '../data/types';
-import type { DayKey } from '../lib/date';
+import { addDays, fromKey, toKey, todayKey, type DayKey } from '../lib/date';
 import { kcalTone, stepsTone } from '../lib/tone';
 import { PLAUSIBLE } from '../config';
 import { fmtInt } from '../lib/format';
 import { t } from '../i18n';
+
+const RECENT_DAYS = 14;
+
+/** "Same as yesterday" and other recent calorie values (two weeks), three in all so they fit one row. */
+function kcalSuggestions(entries: Record<DayKey, DayEntry>, date: DayKey) {
+  const back = (i: number) => entries[toKey(addDays(fromKey(date), -i))]?.kcal;
+  const prev = back(1);
+  const others = Array.from({ length: RECENT_DAYS - 1 }, (_, i) => back(i + 2)).filter((v): v is number => !!v && v !== prev);
+  const out = [...new Set(others)].slice(0, prev ? 2 : 3).map((v) => ({ value: v, label: fmtInt(v) }));
+  if (prev) out.unshift({ value: prev, label: `${date === todayKey() ? t.today.sameAsYesterday : t.today.sameAsPrev} ${fmtInt(prev)}` });
+  return out;
+}
 
 export interface EntryFormHandle {
   focusFirstEmpty: () => void;
@@ -73,6 +85,7 @@ export const EntryForm = forwardRef<EntryFormHandle, { date: DayKey; compact?: b
         unit={t.units.kcal}
         value={e.kcal}
         tone={kcalTone(th, goals)}
+        suggestions={compact || e.kcal != null ? undefined : kcalSuggestions(data.entries, date)}
         plausible={PLAUSIBLE.kcal}
         size={size}
         hint={compact ? undefined : `≤ ${fmtInt(goals.kcalMax)}`}

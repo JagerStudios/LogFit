@@ -28,7 +28,8 @@ const PER_RUN = 2;
 const QUIET_FROM = 23;
 const QUIET_TO = 8;
 
-type Kind = 'steps' | 'sport' | 'weight' | 'kcal';
+// Never calories: telling friends someone ate over a limit shames them into not logging.
+type Kind = 'steps' | 'sport' | 'weight';
 
 interface State {
   /** Pending requests to me already announced. */
@@ -62,8 +63,6 @@ function message(kind: Kind, who: string, e: DayEntry, prevKg: number | null, s:
       return e.steps != null && e.steps >= s.goals.stepsMin ? t.notif.friendSteps(who, fmtInt(e.steps)) : null;
     case 'sport':
       return e.sport === 'weights' || e.sport === 'other' ? t.notif.friendSport(who) : null;
-    case 'kcal':
-      return e.kcal != null && e.kcal > s.goals.kcalMax ? t.notif.friendKcal(who, fmtInt(e.kcal)) : null;
     case 'weight': {
       // Only losses: a gain is nobody's news.
       if (e.weightKg == null || prevKg == null) return null;
@@ -102,7 +101,7 @@ export async function checkFriends(): Promise<void> {
   if (friends.length) {
     const { data: es, error: ee } = await supabase
       .from('entries')
-      .select('user_id, date, weight_kg, kcal, steps, sport')
+      .select('user_id, date, weight_kg, steps, sport')
       .in('user_id', friends)
       .gte('date', toKey(addDays(now, -30)))
       .lte('date', today)
@@ -110,11 +109,10 @@ export async function checkFriends(): Promise<void> {
       .order('date', { ascending: false })
       .limit(2000);
     if (ee) throw ee;
-    for (const r of es as { user_id: string; date: DayKey; weight_kg: number | string | null; kcal: number | null; steps: number | null; sport: DayEntry['sport'] | null }[]) {
+    for (const r of es as { user_id: string; date: DayKey; weight_kg: number | string | null; steps: number | null; sport: DayEntry['sport'] | null }[]) {
       if (r.date === today) {
         const e: DayEntry = { date: r.date };
         if (r.weight_kg != null) e.weightKg = Number(r.weight_kg);
-        if (r.kcal != null) e.kcal = r.kcal;
         if (r.steps != null) e.steps = r.steps;
         if (r.sport != null) e.sport = r.sport;
         entries[r.user_id] = e;
@@ -138,7 +136,7 @@ export async function checkFriends(): Promise<void> {
   // First run: remember what is already there, announce nothing.
   if (!prev) {
     for (const [id, e] of Object.entries(entries))
-      for (const k of ['steps', 'sport', 'weight', 'kcal'] as Kind[]) if (message(k, '', e, prevKg[id] ?? null, settings)) state.sent[`${id}:${k}`] = today;
+      for (const k of ['steps', 'sport', 'weight'] as Kind[]) if (message(k, '', e, prevKg[id] ?? null, settings)) state.sent[`${id}:${k}`] = today;
     await AsyncStorage.setItem(STATE_KEY, JSON.stringify({ ...state, requests: incoming, friends, likes: likeKeys }));
     return;
   }
@@ -166,7 +164,7 @@ export async function checkFriends(): Promise<void> {
     });
   }
   for (const [id, e] of Object.entries(entries)) {
-    for (const k of ['weight', 'sport', 'steps', 'kcal'] as Kind[]) {
+    for (const k of ['weight', 'sport', 'steps'] as Kind[]) {
       const key = `${id}:${k}`;
       if (state.sent[key]) continue;
       const body = message(k, '\u0000', e, prevKg[id] ?? null, settings);

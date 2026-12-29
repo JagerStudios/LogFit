@@ -21,6 +21,8 @@ export interface NumberFieldProps {
   hint?: string;
   /** Value was filled in automatically: shown grey until the user edits it. */
   muted?: boolean;
+  /** One-tap values, offered while the field is empty. */
+  suggestions?: { value: number; label: string }[];
 }
 
 const display = (v: number | undefined, kind: 'int' | 'decimal') => {
@@ -30,7 +32,7 @@ const display = (v: number | undefined, kind: 'int' | 'decimal') => {
 };
 
 export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(function NumberField(
-  { label, unit, value, onCommit, kind = 'int', tone, plausible, size = 40, hint, muted },
+  { label, unit, value, onCommit, kind = 'int', tone, plausible, size = 40, hint, muted, suggestions },
   ref,
 ) {
   const th = useTheme();
@@ -59,6 +61,14 @@ export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(funct
     setText(s);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => commit(s), 450);
+  };
+
+  const pick = (v: number) => {
+    // Set the text too: a focused field ignores outside changes and would save its old text on blur.
+    const s = display(v, kind);
+    setText(s);
+    commit(s);
+    setTimeout(() => inner.current?.blur(), 0);
   };
 
   const color = current != null && tone ? tone(current) : undefined;
@@ -152,6 +162,24 @@ export const NumberField = forwardRef<TextInputInstance, NumberFieldProps>(funct
           {hint}
         </Txt>
       ) : null}
+      {!text && !!suggestions?.length && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          {suggestions.map((s) => (
+            <Pressable
+              key={s.value}
+              onPress={() => pick(s.value)}
+              accessibilityRole="button"
+              accessibilityLabel={`${label}: ${s.label} ${unit}`}
+              hitSlop={4}
+              style={{ minHeight: 36, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: th.a(O.line) }}
+            >
+              <Txt size={13} opacity={O.muted} num>
+                {s.label}
+              </Txt>
+            </Pressable>
+          ))}
+        </View>
+      )}
     </Pressable>
   );
 });

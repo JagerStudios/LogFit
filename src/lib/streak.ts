@@ -1,35 +1,34 @@
 import type { DayEntry } from '../data/types';
-import { didWorkout } from '../data/types';
-import { addDays, fromKey, toKey, type DayKey } from './date';
+import { didWorkout, isLogged } from '../data/types';
+import { addDays, fromKey, toKey, weekdayMon, type DayKey } from './date';
 
-const met = (e: DayEntry | undefined, min: number) => e?.steps != null && e.steps >= min;
+/** Monday of the day's week, as a key. */
+const weekOf = (d: Date) => toKey(addDays(d, -weekdayMon(d)));
 
 /**
- * Consecutive days that reached the step goal. Today counts once it is reached; until then
- * the streak still stands from yesterday (today is not over yet).
+ * Logging streak that forgives: one empty day per Monday-Sunday week doesn't break it (and isn't
+ * counted). A second empty day in the same week restarts it from the day after the first one.
+ * Today only counts once something is logged; until then it isn't an empty day either.
  */
-export function stepStreak(entries: Record<DayKey, DayEntry>, min: number, today: DayKey): { current: number; best: number } {
-  let d = fromKey(today);
-  if (!met(entries[today], min)) d = addDays(d, -1);
-  let current = 0;
-  while (met(entries[toKey(d)], min)) {
-    current++;
-    d = addDays(d, -1);
-  }
-  let best = 0;
+export function logStreak(entries: Record<DayKey, DayEntry>, today: DayKey): { current: number; best: number; restUsed: boolean } {
+  const first = Object.keys(entries).filter((k) => k <= today && isLogged(entries[k])).sort()[0];
   let run = 0;
-  let prev: DayKey | null = null;
-  for (const k of Object.keys(entries).sort()) {
-    if (!met(entries[k], min)) {
-      run = 0;
-      prev = null;
-      continue;
+  let best = 0;
+  let sinceMiss = 0;
+  let missWeek: string | null = null;
+  for (let d = first ? fromKey(first) : null; d && toKey(d) <= today; d = addDays(d, 1)) {
+    const k = toKey(d);
+    if (isLogged(entries[k])) {
+      run++;
+      sinceMiss++;
+      if (run > best) best = run;
+    } else if (k !== today) {
+      if (missWeek === weekOf(d)) run = sinceMiss;
+      missWeek = weekOf(d);
+      sinceMiss = 0;
     }
-    run = prev && toKey(addDays(fromKey(prev), 1)) === k ? run + 1 : 1;
-    prev = k;
-    if (run > best) best = run;
   }
-  return { current, best: Math.max(best, current) };
+  return { current: run, best, restUsed: missWeek === weekOf(fromKey(today)) };
 }
 
 export interface WeekSummary {
