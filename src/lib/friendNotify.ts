@@ -7,7 +7,7 @@ import { supabase } from './supabase';
 import { loadAll } from '../data/storage';
 import type { DayEntry, Settings } from '../data/types';
 import { KG_PER_LB } from '../config';
-import { addDays, toKey, type DayKey } from './date';
+import { addDays, dayLabel, toKey, type DayKey } from './date';
 import { fmtInt } from './format';
 import { t } from '../i18n';
 
@@ -35,6 +35,8 @@ interface State {
   requests: string[];
   /** Accepted friends already known (so a new acceptance is announced once). */
   friends: string[];
+  /** `${liker}:${day}` of likes on my days already announced; missing in state saved before 1.6.8. */
+  likes?: string[];
   /** `${friend}:${kind}` -> day it was announced. */
   sent: Record<string, DayKey>;
   day: DayKey;
@@ -120,17 +122,49 @@ export async function checkFriends(): Promise<void> {
     }
   }
 
+  // Likes on my own days from the last week (RLS lets the owner read them).
+  const { data: lk, error: le } = await supabase
+    .from('likes')
+    .select('liker, entry_date')
+    .eq('entry_user', me)
+    .neq('liker', me)
+    .gte('created_at', addDays(now, -7).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (le) throw le;
+  const likes = (lk as { liker: string; entry_date: DayKey }[]).map((l) => ({ ...l, key: `${l.liker}:${l.entry_date}` }));
+  const likeKeys = likes.map((l) => l.key);
+
   // First run: remember what is already there, announce nothing.
   if (!prev) {
     for (const [id, e] of Object.entries(entries))
       for (const k of ['steps', 'sport', 'weight', 'kcal'] as Kind[]) if (message(k, '', e, prevKg[id] ?? null, settings)) state.sent[`${id}:${k}`] = today;
-    await AsyncStorage.setItem(STATE_KEY, JSON.stringify({ ...state, requests: incoming, friends }));
+    await AsyncStorage.setItem(STATE_KEY, JSON.stringify({ ...state, requests: incoming, friends, likes: likeKeys }));
     return;
   }
 
-  const out: { body: string; mark: () => void; user: string }[] = [];
+  const out: { body: string; mark: () => void; user: string; tab?: 'logs' }[] = [];
   for (const id of incoming) if (!state.requests.includes(id)) out.push({ user: id, body: 'request', mark: () => state.requests.push(id) });
   for (const id of acceptedMine) if (!state.friends.includes(id)) out.push({ user: id, body: 'accepted', mark: () => state.friends.push(id) });
+  // Updated from a version without likes: take what is there as the baseline.
+  const seen = (state.likes = state.likes ? state.likes.filter((k) => likeKeys.includes(k)) : likeKeys);
+  for (const id of new Set(likes.filter((l) => !seen.includes(l.key)).map((l) => l.liker))) {
+    const fresh = likes.filter((l) => l.liker === id && !seen.includes(l.key));
+    // One a day per person, so liking, unliking and liking again stays one notification.
+    if (state.sent[`${id}:like`]) {
+      seen.push(...fresh.map((l) => l.key));
+      continue;
+    }
+    out.push({
+      user: id,
+      tab: 'logs',
+      body: fresh.length > 1 ? t.notif.friendLikes('\u0000', fresh.length) : t.notif.friendLike('\u0000', dayLabel(fresh[0].entry_date)),
+      mark: () => {
+        seen.push(...fresh.map((l) => l.key));
+        state.sent[`${id}:like`] = today;
+      },
+    });
+  }
   for (const [id, e] of Object.entries(entries)) {
     for (const k of ['weight', 'sport', 'steps', 'kcal'] as Kind[]) {
       const key = `${id}:${k}`;
@@ -158,7 +192,7 @@ export async function checkFriends(): Promise<void> {
       const who = handle(names.get(s.user));
       const body = s.body === 'request' ? t.notif.friendRequest(who) : s.body === 'accepted' ? t.notif.friendAccepted(who) : s.body.replace('\u0000', who);
       await Notifications.scheduleNotificationAsync({
-        content: { title: t.notif.title, body, data: { tab: 'profile' } },
+        content: { title: t.notif.title, body, data: { tab: s.tab ?? 'profile' } },
         trigger: Platform.OS === 'android' ? { channelId: 'friends' } : null,
       });
       s.mark();

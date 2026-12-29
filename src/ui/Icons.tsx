@@ -6,15 +6,16 @@ import {
   ChevronRight,
   ChartNoAxesColumn,
   CircleDot,
+  Dumbbell,
+  Flame,
   Footprints,
   Heart,
   LockKeyhole,
-  Moon,
+  NotebookText,
   SlidersHorizontal,
-  SquareTerminal,
-  Sun,
   UserPlus,
   UserRound,
+  Weight,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -41,13 +42,14 @@ function make(Icon: LucideIcon, defaultSize = 22) {
 
 export const IconToday = make(CircleDot);
 export const IconStats = make(ChartNoAxesColumn);
-export const IconSun = make(Sun);
-export const IconMoon = make(Moon);
 export const IconSliders = make(SlidersHorizontal);
 export const IconCheck = make(Check, 14);
 export const IconClose = make(X, 16);
 export const IconShoe = make(Footprints);
-export const IconLogs = make(SquareTerminal);
+export const IconLogs = make(NotebookText);
+export const IconKcal = make(Flame);
+export const IconSport = make(Dumbbell);
+export const IconWeight = make(Weight);
 export const IconProfile = make(UserRound);
 export const IconUserPlus = make(UserPlus);
 export const IconLock = make(LockKeyhole, 10);

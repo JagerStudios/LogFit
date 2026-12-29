@@ -1,46 +1,50 @@
 import React, { memo, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { fetchLikers, fetchUserLog, setLike, type FeedItem, type PublicProfile } from '../data/social';
 import type { Goals } from '../data/types';
 import { useStore } from '../data/store';
-import { shortDate, toKey, todayKey, type DayKey } from '../lib/date';
+import { dayLabel, toKey, type DayKey } from '../lib/date';
 import { DECIMAL_SEP, fmtInt, fmtWeight } from '../lib/format';
 import { t } from '../i18n';
 import { Avatar } from './Avatar';
-import { IconHeart } from './Icons';
+import { IconHeart, IconKcal, IconShoe, IconSport, IconWeight } from './Icons';
 import { Sheet } from './Sheet';
 import { Txt } from './Txt';
-import { useTheme, O, type Theme } from './theme';
+import { useTheme, O } from './theme';
 
-export const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' });
-
-/** "08:24" today, "Dec 10 08:24" before. */
-const stamp = (iso: string) => {
-  const d = new Date(iso);
-  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const k = toKey(d);
-  return k === todayKey() ? hm : `${shortDate(k)} ${hm}`;
+/** "Today, 08:24" when it was logged that same day, otherwise just the day. */
+const when = (it: FeedItem) => {
+  const d = new Date(it.updatedAt);
+  const day = dayLabel(it.date);
+  return toKey(d) === it.date ? `${day}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : day;
 };
 
-// Column widths as flex weights: kg, kcal, steps, workout.
-const COLS = [0.9, 1, 1.1, 1.5];
+interface StatItem {
+  Icon: typeof IconKcal;
+  value: string;
+  label: string;
+  /** Inside the goal: the number turns green. Missing a goal isn't marked. */
+  good?: boolean;
+}
 
-function cells(it: FeedItem, th: Theme, g: Goals) {
-  const workout =
-    it.sport === 'weights' || it.sport === 'other'
-      ? `${(it.sport === 'weights' ? t.today.sportWeights : it.sportName || t.today.sportOther).toLowerCase()}${it.sportMinutes ? ` ${it.sportMinutes}${t.units.min}` : ''}`
-      : null;
-  return [
-    { label: t.units.kg, text: it.weightKg != null ? fmtWeight(it.weightKg).replace('.', DECIMAL_SEP) : null },
-    { label: t.units.kcal, text: it.kcal != null ? fmtInt(it.kcal) : null, color: it.kcal == null ? undefined : it.kcal > g.kcalMax ? th.red : th.green },
-    { label: t.units.steps, text: it.steps != null ? fmtInt(it.steps) : null, color: it.steps == null ? undefined : it.steps < g.stepsMin ? th.red : th.green },
-    { label: t.logs.workout, text: workout },
-  ];
+/** Only what was logged, in the order of the Today form. */
+function statsOf(it: FeedItem, g: Goals): StatItem[] {
+  const out: StatItem[] = [];
+  if (it.kcal != null) out.push({ Icon: IconKcal, value: fmtInt(it.kcal), label: t.units.kcal, good: it.kcal <= g.kcalMax });
+  if (it.steps != null) out.push({ Icon: IconShoe, value: fmtInt(it.steps), label: t.units.steps, good: it.steps >= g.stepsMin });
+  if (it.sport === 'weights' || it.sport === 'other')
+    out.push({
+      Icon: IconSport,
+      value: it.sport === 'weights' ? t.today.sportWeights : it.sportName || t.today.sportOther,
+      label: it.sportMinutes ? `${it.sportMinutes} ${t.units.min}` : t.logs.workout,
+    });
+  if (it.weightKg != null) out.push({ Icon: IconWeight, value: fmtWeight(it.weightKg).replace('.', DECIMAL_SEP), label: t.units.kg });
+  return out;
 }
 
 /**
- * One logged day as a small terminal-style table. Tap the heart to like; hold it to see who liked.
- * `showWho` is off on a person's own profile, where every row is theirs.
+ * One logged day as a card: who, when, what was logged, and a button to cheer. `showWho` is off
+ * on a person's own profile, where every day is theirs and a plain row is enough.
  */
 export const LogCard = memo(function LogCard({
   it,
@@ -57,82 +61,88 @@ export const LogCard = memo(function LogCard({
 }) {
   const th = useTheme();
   const { settings } = useStore();
-  const cs = cells(it, th, settings.goals);
-  const who = `@${it.username ?? '?'}`;
-  const summary = cs.filter((c) => c.text).map((c) => `${c.label} ${c.text}`).join(', ');
-  const mono = { fontFamily: MONO };
+  const stats = statsOf(it, settings.goals);
+  const who = mine ? t.profile.you : `@${it.username ?? '?'}`;
+  const summary = stats.map((s) => `${s.value} ${s.label}`).join(', ');
   return (
-    <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: th.a(O.ghost), gap: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Txt size={12} style={[mono, { flex: 1 }]} numberOfLines={1}>
-          <Txt size={12} opacity={O.faint} style={mono}>
-            ${' '}
-          </Txt>
-          {showWho ? (
-            <>
-              <Txt size={12} style={mono}>
+    <View
+      style={
+        showWho
+          ? { borderWidth: 1, borderColor: th.a(O.line), borderRadius: 16, padding: 16, marginBottom: 12, gap: 16 }
+          : { borderBottomWidth: 1, borderBottomColor: th.a(O.ghost), paddingVertical: 16, gap: 12 }
+      }
+    >
+      <View accessible accessibilityLabel={`${showWho ? `${who}, ` : ''}${when(it)}: ${summary}`} style={{ gap: showWho ? 16 : 12 }}>
+        {showWho ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar path={it.avatarPath} name={it.username} size={40} />
+            <View style={{ flex: 1 }}>
+              <Txt size={15} weight="medium" numberOfLines={1}>
                 {who}
               </Txt>
-              {mine && (
-                <Txt size={12} opacity={O.faint} style={mono}>
-                  {' '}({t.logs.you})
-                </Txt>
-              )}
-              <Txt size={12} opacity={O.faint} style={mono}>
-                {'  '}
+              <Txt size={13} opacity={O.muted} num>
+                {when(it)}
               </Txt>
-            </>
-          ) : null}
-          <Txt size={12} opacity={showWho ? O.faint : 1} style={mono}>
-            {shortDate(it.date)}
+            </View>
+          </View>
+        ) : (
+          <Txt size={13} opacity={O.muted} num>
+            {when(it)}
           </Txt>
-        </Txt>
-        <Txt size={11} opacity={O.faint} style={mono}>
-          {!showWho && toKey(new Date(it.updatedAt)) === it.date ? stamp(it.updatedAt).slice(-5) : stamp(it.updatedAt)}
-        </Txt>
+        )}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 }}>
+          {stats.map((s, i) => (
+            // A long sport name gets the whole row.
+            <View key={i} style={{ width: s.value.length > 10 ? '100%' : '50%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 }}>
+              <View style={{ width: 18 }}>
+                <s.Icon size={18} color={th.a(O.muted)} />
+              </View>
+              <Txt size={17} color={s.good ? th.green : th.fg} num numberOfLines={1} style={{ flexShrink: 1 }}>
+                {s.value}
+                <Txt size={13} opacity={O.muted}>
+                  {' '}
+                  {s.label}
+                </Txt>
+              </Txt>
+            </View>
+          ))}
+        </View>
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View
-          style={{ flex: 1, borderLeftWidth: 1, borderLeftColor: th.a(O.line), paddingLeft: 10, gap: 2 }}
-          accessible
-          accessibilityLabel={`${showWho ? `${who}${mine ? ` (${t.logs.you})` : ''}, ` : ''}${shortDate(it.date)}: ${summary}. ${t.logs.likes(it.likes)}`}
-        >
-          <View style={{ flexDirection: 'row' }}>
-            {cs.map((c, i) => (
-              <Txt key={i} size={11} opacity={O.faint} style={[mono, { flex: COLS[i] }]} numberOfLines={1}>
-                {c.label}
+      {/* Your own days can't be cheered: they only show who did. */}
+      {(!mine || it.likes > 0) && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          {!mine && (
+            <Pressable
+              onPress={() => onLike(it)}
+              accessibilityRole="button"
+              accessibilityLabel={it.liked ? t.logs.unlike : t.logs.like}
+              accessibilityState={{ selected: it.liked }}
+              hitSlop={4}
+              style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: th.a(O.line), backgroundColor: it.liked ? th.a(O.ghost) : 'transparent' }}
+            >
+              <IconHeart size={16} filled={it.liked} color={it.liked ? th.red : th.fg} />
+              <Txt size={14} weight="medium">
+                {it.liked ? t.logs.liked : t.logs.like}
               </Txt>
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row' }}>
-            {cs.map((c, i) => (
-              <Txt key={i} size={13} color={c.text ? c.color : undefined} opacity={c.text ? 1 : O.ghost} style={[mono, { flex: COLS[i] }]} numberOfLines={1}>
-                {c.text ?? '-'}
+            </Pressable>
+          )}
+          {it.likes > 0 && (
+            <Pressable
+              onPress={() => onLikers(it)}
+              accessibilityRole="button"
+              accessibilityHint={t.logs.likedBy}
+              hitSlop={4}
+              style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}
+            >
+              {mine && <IconHeart size={16} filled color={th.red} />}
+              <Txt size={13} opacity={O.muted} num numberOfLines={1}>
+                {t.logs.likes(it.likes)}
               </Txt>
-            ))}
-          </View>
+            </Pressable>
+          )}
         </View>
-        {/* Your own days can't be liked: the heart only shows the count and opens the likers. */}
-        <Pressable
-          onPress={() => (mine ? it.likes > 0 && onLikers(it) : onLike(it))}
-          onLongPress={() => onLikers(it)}
-          delayLongPress={350}
-          accessibilityRole="button"
-          accessibilityLabel={mine ? `${t.logs.likedBy}: ${t.logs.likes(it.likes)}` : it.liked ? t.logs.unlike : t.logs.like}
-          accessibilityHint={mine ? undefined : t.logs.holdForLikers}
-          accessibilityState={mine ? { disabled: it.likes === 0 } : { selected: it.liked }}
-          accessibilityActions={mine ? undefined : [{ name: 'longpress', label: t.logs.likedBy }]}
-          onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && onLikers(it)}
-          hitSlop={6}
-          style={{ minWidth: 52, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}
-        >
-          <IconHeart size={18} filled={mine ? it.likes > 0 : it.liked} color={(mine ? it.likes > 0 : it.liked) ? th.red : th.a(O.faint)} />
-          <Txt size={12} opacity={(mine ? it.likes > 0 : it.liked) ? 1 : O.faint} style={[mono, { minWidth: 14 }]}>
-            {it.likes > 0 ? it.likes : ''}
-          </Txt>
-        </Pressable>
-      </View>
+      )}
     </View>
   );
 });

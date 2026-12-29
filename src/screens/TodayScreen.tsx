@@ -1,33 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Logo } from '../brand/Logo';
 import { useStore } from '../data/store';
 import { EntryForm, type EntryFormHandle } from '../ui/EntryForm';
-import { AnimatedNumber } from '../ui/AnimatedNumber';
-import { IconChevron, IconMoon, IconSliders, IconSun } from '../ui/Icons';
-import { Txt, FONTS } from '../ui/Txt';
+import { IconChevron, IconSliders, IconWeight } from '../ui/Icons';
+import { Txt } from '../ui/Txt';
 import { useTheme, O } from '../ui/theme';
 import { useNav } from '../ui/nav';
-import { dotSpec } from '../ui/dots';
-import { addDays, fromKey, longDate, toKey, todayKey } from '../lib/date';
-import { DECIMAL_SEP, fmtDelta, fmtWeight, parseDecimalInput, sanitizeDecimal } from '../lib/format';
-import { PLAUSIBLE } from '../config';
+import { dotSpec, isWeighIn } from '../ui/dots';
+import { addDays, fromKey, longDate, toKey, todayKey, weekdayMon } from '../lib/date';
 import { stepStreak } from '../lib/streak';
 import { requestReminderPermission } from '../lib/notify';
 import { SmallButton } from '../ui/SmallButton';
 import { t } from '../i18n';
 
-export function TodayScreen({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
+export function TodayScreen() {
   const th = useTheme();
-  const { focusNonce, focusDay, settings, updateSettings } = useStore();
-  const { openSettings } = useNav();
+  const { focusNonce, focusDay, settings, updateSettings, data } = useStore();
+  const { openSettings, openWeighIn } = useNav();
   const form = useRef<EntryFormHandle>(null);
   const today = todayKey();
   // The day being edited; defaults to today, can step back to past days.
   const [picked, setPicked] = useState<string | null>(null);
   const date = picked && picked < today ? picked : today;
   const isToday = date === today;
+  // Mondays only, until the weight is in: the way in for people who don't get the notification.
+  const weighInDue = settings.weightNudge && weekdayMon(fromKey(today)) === 0 && data.entries[today]?.weightKg == null;
   const step = (n: number) => {
     const k = toKey(addDays(fromKey(date), n));
     setPicked(k >= today ? null : k);
@@ -44,14 +43,9 @@ export function TodayScreen({ dark, onToggleTheme }: { dark: boolean; onToggleTh
     <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 56 }}>
         <Logo size={22} />
-        <View style={{ flexDirection: 'row' }}>
-          <IconButton label={t.settings.toggleTheme} onPress={onToggleTheme}>
-            {dark ? <IconSun /> : <IconMoon />}
-          </IconButton>
-          <IconButton label={t.settings.open} onPress={openSettings}>
-            <IconSliders />
-          </IconButton>
-        </View>
+        <IconButton label={t.settings.open} onPress={openSettings}>
+          <IconSliders />
+        </IconButton>
       </View>
 
       {!settings.notifAsked && Platform.OS !== 'web' && (
@@ -76,9 +70,21 @@ export function TodayScreen({ dark, onToggleTheme }: { dark: boolean; onToggleTh
         </View>
       )}
 
-      <WeightHeader date={today} />
+      {weighInDue && (
+        <Pressable
+          onPress={openWeighIn}
+          accessibilityRole="button"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderWidth: 1, borderColor: th.a(O.line), borderRadius: 14, paddingHorizontal: 16, marginTop: 8 }}
+        >
+          <IconWeight size={18} color={th.yellow} />
+          <Txt size={14} weight="medium" style={{ flex: 1 }}>
+            {t.weighIn.row}
+          </Txt>
+          <IconChevron dir="right" size={16} color={th.a(O.muted)} />
+        </Pressable>
+      )}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20, marginLeft: -12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, marginLeft: -12 }}>
         <Pressable onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel={t.today.prevDay} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <IconChevron dir="left" size={18} color={th.a(O.muted)} />
         </Pressable>
@@ -104,93 +110,11 @@ export function TodayScreen({ dark, onToggleTheme }: { dark: boolean; onToggleTh
         )}
       </View>
       <View style={{ height: 1, backgroundColor: th.a(O.line), marginBottom: 6 }} />
-      {/* Past days also get a weight field; today's weight lives in the header. */}
-      <EntryForm ref={form} key={date} date={date} showWeight={!isToday} />
+      {/* Weight is weekly: it has its own card (WeighIn) and stays editable in the calendar. */}
+      <EntryForm ref={form} key={date} date={date} />
 
       <WeekStrip selected={date} onPick={(k) => setPicked(k === today ? null : k)} />
     </ScrollView>
-  );
-}
-
-function WeightHeader({ date }: { date: string }) {
-  const th = useTheme();
-  const { weights, data, updateEntry } = useStore();
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState('');
-  const latest = weights[weights.length - 1];
-  const prev = weights[weights.length - 2];
-  const delta = latest && prev ? latest.kg - prev.kg : undefined;
-  const todayKg = data.entries[date]?.weightKg;
-  const parsed = parseDecimalInput(text);
-  const warn = parsed != null && (parsed < PLAUSIBLE.weightKg.min || parsed > PLAUSIBLE.weightKg.max);
-
-  const finish = () => {
-    setEditing(false);
-    const v = parseDecimalInput(text);
-    if (v !== todayKg) updateEntry(date, { weightKg: v });
-  };
-
-  return (
-    <View style={{ marginTop: 20 }}>
-      {editing ? (
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <TextInput
-            autoFocus
-            value={text}
-            onChangeText={(s) => setText(sanitizeDecimal(s))}
-            onBlur={finish}
-            onSubmitEditing={finish}
-            keyboardType="decimal-pad"
-            inputMode="decimal"
-            placeholder={latest ? fmtWeight(latest.kg).replace('.', DECIMAL_SEP) : '-'}
-            placeholderTextColor={th.a(O.ghost + 0.1)}
-            accessibilityLabel={`${t.today.weightLabel}, ${t.units.kg}`}
-            maxFontSizeMultiplier={1.2}
-            selectionColor={th.fg}
-            style={{ fontFamily: FONTS.light, fontSize: 64, color: th.fg, padding: 0, fontVariant: ['tabular-nums'], letterSpacing: -1.5, minWidth: 120 }}
-          />
-          <Txt size={22} opacity={O.muted}>
-            {t.units.kg}
-          </Txt>
-        </View>
-      ) : (
-        <Pressable
-          onPress={() => {
-            setText(todayKg != null ? fmtWeight(todayKg).replace('.', DECIMAL_SEP) : '');
-            setEditing(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={latest ? `${t.today.weightLabel} ${fmtWeight(latest.kg)} ${t.units.kg}` : t.today.weightEmpty}
-          accessibilityHint={t.today.weightEmpty}
-          style={{ minHeight: 76 }}
-        >
-          {latest ? (
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <AnimatedNumber size={64} weight="light">
-                {fmtWeight(latest.kg)}
-              </AnimatedNumber>
-              <Txt size={22} opacity={O.muted}>
-                {t.units.kg}
-              </Txt>
-            </View>
-          ) : (
-            <Txt size={64} weight="light" opacity={O.line + 0.06} num>
-              -
-            </Txt>
-          )}
-        </Pressable>
-      )}
-      {warn ? (
-        <Txt size={13} color={th.yellow}>
-          {t.today.unusual}
-        </Txt>
-      ) : (
-        <Txt size={14} opacity={O.muted} num>
-          {delta != null ? `${fmtDelta(delta)} ${t.today.sinceLast}` : !latest ? t.today.weightEmpty : ' '}
-          {latest && todayKg == null && !editing ? `  ·  ${t.today.weightEmpty.toLowerCase()}` : ''}
-        </Txt>
-      )}
-    </View>
   );
 }
 
@@ -218,7 +142,7 @@ function WeekStrip({ selected, onPick }: { selected: string; onPick: (k: string)
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {days.map((d, i) => {
           const k = toKey(d);
-          const spec = dotSpec(th, data.entries[k], false)!;
+          const spec = dotSpec(th, data.entries[k], false, isWeighIn(data.entries, k))!;
           const isToday = i === 6;
           const sel = k === selected;
           return (

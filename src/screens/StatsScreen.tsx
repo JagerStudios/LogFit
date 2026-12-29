@@ -58,7 +58,14 @@ export function StatsScreen() {
   const changeW = lastW && baseW != null ? lastW.kg - baseW : undefined;
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48, alignItems: 'center' }}>
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+      {/* Any tap outside a chart closes the open day. A responder, not a Pressable: the innermost one
+          wins, so a tap on a chart never reaches this, and a scroll cancels it. */}
+      <View
+        onStartShouldSetResponder={() => true}
+        onResponderRelease={() => setSelected(null)}
+        style={{ flexGrow: 1, paddingHorizontal: 24, paddingBottom: 48, alignItems: 'center' }}
+      >
       <View style={{ width: chartW }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 56 }}>
           <Pressable onPress={() => move(-1)} accessibilityRole="button" accessibilityLabel={t.stats.prevMonth} style={{ width: 44, height: 44, justifyContent: 'center' }}>
@@ -147,6 +154,7 @@ export function StatsScreen() {
             />
           </>
         )}
+      </View>
       </View>
     </ScrollView>
   );

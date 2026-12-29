@@ -31,4 +31,7 @@ export const shortDate = (k: DayKey) => {
   return t.shortDate(d.getDate(), t.monthsShort[d.getMonth()]);
 };
 
+/** "Today", "Yesterday", or the short date. */
+export const dayLabel = (k: DayKey) => (k === todayKey() ? t.today.backToToday : k === toKey(addDays(new Date(), -1)) ? t.today.yesterday : shortDate(k));
+
 export const monthLabel = (y: number, m: number) => `${t.months[m]} ${y}`;

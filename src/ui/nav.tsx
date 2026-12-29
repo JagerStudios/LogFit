@@ -8,7 +8,9 @@ interface Nav {
   /** Blocks the swipe-between-tabs gesture while a chart/grid is being touched. */
   lockSwipe: (locked: boolean) => void;
   openSettings: () => void;
+  /** The weekly weigh-in card. */
+  openWeighIn: () => void;
 }
 
-export const NavCtx = createContext<Nav>({ go: () => {}, lockSwipe: () => {}, openSettings: () => {} });
+export const NavCtx = createContext<Nav>({ go: () => {}, lockSwipe: () => {}, openSettings: () => {}, openWeighIn: () => {} });
 export const useNav = () => useContext(NavCtx);

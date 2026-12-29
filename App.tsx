@@ -18,6 +18,7 @@ import { ThemeProvider, useResolvedDark, DARK, LIGHT } from './src/ui/theme';
 import { NavCtx, TABS, type TabKey } from './src/ui/nav';
 import { TabBar } from './src/ui/TabBar';
 import { SettingsSheet } from './src/ui/SettingsSheet';
+import { WeighIn } from './src/ui/WeighIn';
 import { dur, DUR } from './src/ui/motion';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { WalkScreen } from './src/screens/WalkScreen';
@@ -125,6 +126,7 @@ function Root() {
   const mount = useCallback((k: TabKey | undefined) => k && setMounted((m) => (m[k] ? m : { ...m, [k]: true })), []);
   const [swipeLocked, setSwipeLocked] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [weighInOpen, setWeighInOpen] = useState(false);
   const [, setDayTick] = useState(0);
 
   // Theme cross-fade: the old background fades out over the new theme (opacity only).
@@ -236,13 +238,17 @@ function Root() {
 
   useEffect(
     () =>
-      onReminderTap(
-        (day) => {
+      onReminderTap({
+        onOpen: (day) => {
           go('today');
           requestFocus(day);
         },
-        () => go('profile'),
-      ),
+        onTab: go,
+        onWeighIn: () => {
+          go('today');
+          setWeighInOpen(true);
+        },
+      }),
     [go, requestFocus],
   );
 
@@ -266,7 +272,7 @@ function Root() {
       case 'walk':
         return isLocked('walk') ? <LockedScreen feature="walk" /> : <WalkScreen active={index === TABS.indexOf('walk')} />;
       case 'today':
-        return <TodayScreen dark={dark} onToggleTheme={() => updateSettings({ theme: dark ? 'light' : 'dark' })} />;
+        return <TodayScreen />;
       case 'profile':
         return <ProfileScreen active={index === TABS.indexOf('profile')} />;
       case 'stats':
@@ -274,7 +280,7 @@ function Root() {
     }
   };
 
-  const nav = useMemo(() => ({ go, lockSwipe: setSwipeLocked, openSettings: () => setSettingsOpen(true) }), [go]);
+  const nav = useMemo(() => ({ go, lockSwipe: setSwipeLocked, openSettings: () => setSettingsOpen(true), openWeighIn: () => setWeighInOpen(true) }), [go]);
 
   return (
     <ThemeProvider dark={dark}>
@@ -314,6 +320,7 @@ function Root() {
           />
           {fadeFrom && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: fadeFrom, opacity: fade }} />}
         </SafeAreaView>
+        <WeighIn visible={weighInOpen} onClose={() => setWeighInOpen(false)} />
         <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </NavCtx.Provider>
     </ThemeProvider>

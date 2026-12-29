@@ -13,7 +13,8 @@ import { t } from '../i18n';
  * Reminders that adapt to the user (a just-in-time nudge, not a nag). Everything is computed on
  * the phone from the user's own log; nothing about it leaves the device.
  *
- * - At most one notification a day, at the time the user usually logs (or the time they chose).
+ * - Monday 07:00, phone's local time: the weekly weigh-in. Weight is not asked for on other days.
+ * - Besides that, at most one notification a day, at the time the user usually logs (or the time they chose).
  * - The text names what is still missing today, or the logging streak.
  * - Quiet days ramp down: normal reminders, then one message on day 3, one on day 7, a last one
  *   on day 14, then nothing until the app is opened again.
@@ -29,8 +30,8 @@ const DAYS_AHEAD = 14;
 const META_KEY = 'logfit:notif:v1';
 const LEARN_MIN_SAMPLES = 5;
 const LEARN_WINDOW_DAYS = 14;
-const WEIGHT_GAP_DAYS = 7;
-const WEIGHT_TIME = { hour: 8, minute: 30 };
+/** Monday (1 = Sunday) at 07:00. A calendar trigger, so it is 07:00 wherever the phone is. */
+const WEIGH_IN = { weekday: 2, hour: 7, minute: 0 };
 
 if (supported) {
   Notifications.setNotificationHandler({
@@ -112,6 +113,7 @@ async function ensureChannels() {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('reminder', { name: t.notif.channel, importance: Notifications.AndroidImportance.DEFAULT });
     await Notifications.setNotificationChannelAsync('weekly', { name: t.notif.weeklyChannel, importance: Notifications.AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync('weigh-in', { name: t.weighIn.title, importance: Notifications.AndroidImportance.DEFAULT });
   }
   await Notifications.setNotificationCategoryAsync('log-y', [
     { identifier: 'yesterday', buttonTitle: t.notif.addYesterday, options: { opensAppToForeground: true } },
@@ -160,10 +162,8 @@ export function planReminders(settings: Settings, data: LogData, m: Meta, now: D
   const logged = Object.keys(entries).filter((k) => k <= today && isLogged(entries[k])).sort();
   // Without any log yet, treat yesterday as the last active day so the ramp still applies.
   const last = logged[logged.length - 1] ?? toKey(addDays(now, -1));
-  const lastWeight = Object.keys(entries).filter((k) => k <= today && entries[k].weightKg != null).sort().pop();
   const unlock = nextUnlock(entries, settings.unlocked);
   const out: Planned[] = [];
-  let weightPlanned = false;
 
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const date = addDays(now, i);
@@ -180,23 +180,12 @@ export function planReminders(settings: Settings, data: LogData, m: Meta, now: D
       const parts = [t.notif.weekSteps(fmtInt(s.steps)), t.notif.weekWorkouts(s.workouts)];
       if (s.weightDelta != null) parts.push(t.notif.weekWeight(fmtDelta(s.weightDelta)));
       let body = s.logged ? parts.join(' · ') : t.notif.weekEmpty;
-      if (settings.reminder.enabled && !isComplete(e)) body += `. ${t.notif.weekTodayToo}`;
+      if (settings.reminder.enabled && !isComplete(e)) body = `${body.replace(/\.$/, '')}. ${t.notif.weekTodayToo}`;
       out.push({ day, at, title: t.notif.weeklyTitle, body, channel: 'weekly', yesterday: false, daily: false });
       continue;
     }
     if (!settings.reminder.enabled) continue;
     if (i === 0 && isComplete(e)) continue;
-
-    // Weigh-in: one morning nudge after a week without a weight; it replaces that evening's reminder.
-    const weightDue = settings.weightNudge && !weightPlanned && (lastWeight ? daysBetween(lastWeight, day) >= WEIGHT_GAP_DAYS : logged.length >= WEIGHT_GAP_DAYS);
-    if (weightDue && gap <= 2 && !(i === 0 && e?.weightKg != null)) {
-      const morning = new Date(date.getFullYear(), date.getMonth(), date.getDate(), WEIGHT_TIME.hour, WEIGHT_TIME.minute);
-      if (morning > now) {
-        weightPlanned = true;
-        out.push({ day, at: morning, title: t.notif.title, body: t.notif.weight, channel: 'reminder', yesterday: false, daily: true });
-        continue;
-      }
-    }
 
     let body: string | null = null;
     let daily = true;
@@ -209,7 +198,7 @@ export function planReminders(settings: Settings, data: LogData, m: Meta, now: D
         body = run >= 2 ? t.notif.streak(run) : i === 0 ? t.notif.todayNone : t.notif.body;
       }
       if (unlock && unlock.left > 0 && unlock.left <= 3 && !(i === 0 && isLogged(e)) && i < 2)
-        body += `. ${t.notif.unlock(unlock.left, t.tabs[unlock.feature])}`;
+        body = `${body.replace(/\.$/, '')}. ${t.notif.unlock(unlock.left, t.tabs[unlock.feature])}`;
     } else {
       daily = false;
       if (gap === 3) body = t.notif.comeback;
@@ -242,10 +231,16 @@ export async function rescheduleReminders(settings: Settings, data: LogData) {
   }
   m = { ...m, ignored, planned: pending };
 
-  if (!settings.reminder.enabled && !settings.weekly) return saveMeta(m);
+  if (!settings.reminder.enabled && !settings.weekly && !settings.weightNudge) return saveMeta(m);
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return saveMeta(m);
   await ensureChannels();
+
+  if (settings.weightNudge)
+    await Notifications.scheduleNotificationAsync({
+      content: { title: t.weighIn.title, body: t.weighIn.notif, data: { weighIn: true } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, ...WEIGH_IN, channelId: 'weigh-in' },
+    });
 
   const plan = planReminders(settings, data, m, now);
   for (const p of plan) {
@@ -271,12 +266,14 @@ export function weeklyKey(data: LogData): string {
 /**
  * Calls `onOpen` when the user taps a reminder (also the one that launched the app), with the
  * day to open: the reminder's own day, or the day before for "Add yesterday". Friend
- * notifications call `onFriends` instead.
+ * notifications open a tab and Monday's weigh-in opens its card instead.
  */
-export function onReminderTap(onOpen: (day: DayKey | null) => void, onFriends: () => void): () => void {
+export function onReminderTap({ onOpen, onTab, onWeighIn }: { onOpen: (day: DayKey | null) => void; onTab: (tab: 'profile' | 'logs') => void; onWeighIn: () => void }): () => void {
   if (!supported) return () => {};
   const handle = (r: Notifications.NotificationResponse) => {
-    if (r.notification.request.content.data?.tab === 'profile') return onFriends();
+    const d = r.notification.request.content.data;
+    if (d?.tab === 'profile' || d?.tab === 'logs') return onTab(d.tab);
+    if (d?.weighIn) return onWeighIn();
     answered().catch((e) => console.error('reminder answered failed', e));
     const day = (r.notification.request.content.data?.day as DayKey | undefined) ?? null;
     if (r.actionIdentifier === 'yesterday' && day) onOpen(toKey(addDays(fromKey(day), -1)));

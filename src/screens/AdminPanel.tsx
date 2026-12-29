@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { adminDeleteEntry, adminDeleteUser, adminEntries, adminUsers, type AdminEntry, type AdminUser } from '../data/admin';
 import { useAccount } from '../data/account';
 import { useStore } from '../data/store';
 import { Avatar } from '../ui/Avatar';
 import { IconChevron } from '../ui/Icons';
-import { MONO } from '../ui/LogCard';
 import { Txt, FONTS } from '../ui/Txt';
 import { useTheme, O } from '../ui/theme';
 import { shortDate } from '../lib/date';
 import { DECIMAL_SEP, fmtInt, fmtWeight } from '../lib/format';
 import { t } from '../i18n';
+
+const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' });
 
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '-');
 

@@ -4,13 +4,11 @@ import { useAccount } from '../data/account';
 import { useFriends } from '../data/friends';
 import { fetchFeed, setLike, type FeedItem } from '../data/social';
 import { Button } from '../ui/Button';
-import { LikersSheet, LogCard, MONO, useLikeToggle } from '../ui/LogCard';
+import { LikersSheet, LogCard, useLikeToggle } from '../ui/LogCard';
 import { Txt } from '../ui/Txt';
 import { useTheme, O } from '../ui/theme';
 import { useNav } from '../ui/nav';
 import { t } from '../i18n';
-
-export { MONO };
 
 export function LogsScreen({ active }: { active: boolean }) {
   const th = useTheme();
@@ -69,12 +67,12 @@ export function LogsScreen({ active }: { active: boolean }) {
   }
 
   const header = (
-    <View style={{ paddingTop: 16, paddingBottom: 12, gap: 4 }}>
+    <View style={{ paddingTop: 16, paddingBottom: 20, gap: 4 }}>
       <Txt size={28} weight="medium" accessibilityRole="header">
         {t.tabs.logs}
       </Txt>
-      <Txt size={12} opacity={O.faint} style={{ fontFamily: MONO }} accessibilityElementsHidden importantForAccessibility="no">
-        {t.logs.prompt}
+      <Txt size={14} opacity={O.muted}>
+        {t.logs.subtitle}
       </Txt>
     </View>
   );
@@ -92,7 +90,7 @@ export function LogsScreen({ active }: { active: boolean }) {
     )
   ) : (
     <View style={{ gap: 14, paddingTop: 12 }}>
-      <Txt size={13} opacity={O.muted} style={{ fontFamily: MONO, lineHeight: 20 }}>
+      <Txt size={14} opacity={O.muted}>
         {t.logs.empty}
       </Txt>
       {!friends?.friends.length && <Button label={t.logs.addFriends} onPress={() => go('profile')} />}
@@ -109,7 +107,7 @@ export function LogsScreen({ active }: { active: boolean }) {
       ListEmptyComponent={empty}
       ListFooterComponent={
         items?.length && !more ? (
-          <Txt size={11} opacity={O.faint} align="center" style={{ fontFamily: MONO, paddingVertical: 20 }}>
+          <Txt size={13} opacity={O.faint} align="center" style={{ paddingVertical: 20 }}>
             {t.logs.end}
           </Txt>
         ) : undefined

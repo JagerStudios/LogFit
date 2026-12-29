@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { loadActive, metres, onActiveWalk, setActive, syncActive, WALK_TASK, walkSupported, type ActiveWalk, type WalkPoint } from '../lib/walkTask';
@@ -74,7 +74,9 @@ const asSeed = (l: Location.LocationObject | null): WalkPoint | null =>
 
 /**
  * The phone's position while the Walk tab is on screen, for the map dot and so GPS is already
- * warm when a walk starts. Asks for location permission the first time the tab is opened.
+ * warm when a walk starts. Never asks for anything: the permission and Google's "turn on location
+ * accuracy" dialog only appear from `start()`. (watchPositionAsync shows that dialog by default,
+ * and closing it brings the app back to the foreground, which used to start the watch again.)
  */
 export function useMyPosition(enabled: boolean) {
   const [pos, setPos] = useState<Location.LocationObject | null>(null);
@@ -87,17 +89,15 @@ export function useMyPosition(enabled: boolean) {
   }, []);
 
   useEffect(() => {
-    if (!walkSupported || !enabled || granted) return;
+    if (!walkSupported || !enabled || granted || !foreground) return;
     (async () => {
       try {
-        const cur = await Location.getForegroundPermissionsAsync();
-        if (cur.granted) return setGranted(true);
-        if (cur.canAskAgain) setGranted((await Location.requestForegroundPermissionsAsync()).granted);
+        if ((await Location.getForegroundPermissionsAsync()).granted) setGranted(true);
       } catch (e) {
         console.error('location permission failed', e);
       }
     })();
-  }, [enabled, granted]);
+  }, [enabled, granted, foreground]);
 
   useEffect(() => {
     if (!enabled || !granted || !foreground) return;
@@ -106,7 +106,7 @@ export function useMyPosition(enabled: boolean) {
     Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 })
       .then((l) => !dead && l && setPos((p) => p ?? l))
       .catch((e) => console.error('last position failed', e));
-    Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 2 }, setPos)
+    Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 2, mayShowUserSettingsDialog: false }, setPos)
       .then((s) => (dead ? s.remove() : (sub = s)))
       .catch((e) => console.error('watch position failed', e));
     return () => {
@@ -162,6 +162,12 @@ export function useWalks(countSteps: boolean) {
         return;
       }
       onGranted?.();
+      // Location off or low accuracy: Android offers to fix it. Saying no is fine if GPS is on anyway.
+      if (Platform.OS === 'android') await Location.enableNetworkProviderAsync().catch(() => {});
+      if (!(await Location.hasServicesEnabledAsync())) {
+        setError(t.walk.locationOff);
+        return;
+      }
       const seed = asSeed(here ?? null) ?? asSeed(await Location.getLastKnownPositionAsync({ maxAge: SEED_MAX_AGE_MS }).catch(() => null));
       await setActive({ start: Date.now(), points: seed ? [seed] : [], stepsStart: countSteps ? await todaySteps() : undefined });
       await Location.startLocationUpdatesAsync(WALK_TASK, {

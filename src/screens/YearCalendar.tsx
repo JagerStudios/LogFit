@@ -9,7 +9,7 @@ import { IconChevron } from '../ui/Icons';
 import { Txt, FONTS } from '../ui/Txt';
 import { useTheme, O, type Theme } from '../ui/theme';
 import { useNav } from '../ui/nav';
-import { CELL, dotSpec } from '../ui/dots';
+import { CELL, dotSpec, isWeighIn, weighInColor } from '../ui/dots';
 import { dur, DUR, useScreenReader } from '../ui/motion';
 import { addDays, fromKey, longDate, toKey, todayKey, weekdayMon, type DayKey } from '../lib/date';
 import { fmtInt } from '../lib/format';
@@ -123,8 +123,8 @@ export function YearCalendar() {
 }
 
 function Legend({ th }: { th: Theme }) {
-  const item = (label: string, e: DayEntry | undefined, ring?: boolean) => {
-    const s = dotSpec(th, e, false)!;
+  const item = (label: string, e: DayEntry | undefined, ring?: boolean, weighIn?: boolean) => {
+    const s = dotSpec(th, e, false, weighIn)!;
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <Svg width={14} height={14}>
@@ -143,6 +143,7 @@ function Legend({ th }: { th: Theme }) {
       {item(t.calendar.legend.empty, undefined)}
       {item(t.calendar.legend.logged, { date: '', kcal: 1 })}
       {item(t.calendar.legend.workout, { date: '', sport: 'weights' })}
+      {item(t.calendar.legend.weighIn, { date: '', weightKg: 1 }, false, true)}
       {item(t.calendar.legend.today, { date: '', kcal: 1 }, true)}
     </View>
   );
@@ -184,7 +185,7 @@ export const YearGrid = memo(function YearGrid({
     const jan1 = new Date(year, 0, 1);
     for (let i = 0; i < L.days; i++) {
       const k = toKey(addDays(jan1, i));
-      const spec = dotSpec(th, entries[k], i > lastIdx);
+      const spec = dotSpec(th, entries[k], i > lastIdx, isWeighIn(entries, k));
       if (!spec) continue;
       const { col, row } = cellOf(L, i);
       const cx = col * CELL + CELL / 2;
@@ -276,7 +277,7 @@ export const YearGrid = memo(function YearGrid({
                   transform: [{ scale }],
                 }}
               >
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: th.fg }} />
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: selected && isWeighIn(entries, selected) ? weighInColor(th) : th.fg }} />
               </Animated.View>
             )}
           </View>

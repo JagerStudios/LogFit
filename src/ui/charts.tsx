@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { Txt, FONTS } from './Txt';
@@ -31,8 +31,10 @@ const shortNum = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 1 
 const X_LABELS = [1, 5, 10, 15, 20, 25, 30];
 
 /** Touch → day index, with tab-swipe locked while dragging over the chart. */
-function useScrub(width: number, n: number, onSelect: (i: number | null) => void, pick?: (i: number) => number | null) {
+function useScrub(width: number, n: number, selected: number | null, onSelect: (i: number | null) => void, pick?: (i: number) => number | null) {
   const { lockSwipe } = useNav();
+  // The day that was open when the touch began; a plain second tap on it closes it.
+  const [reopened, setReopened] = useState<number | null>(null);
   const slot = (width - GUTTER) / n;
   const at = (e: GestureResponderEvent) => {
     const i = Math.max(0, Math.min(n - 1, Math.floor((e.nativeEvent.locationX - GUTTER) / slot)));
@@ -44,10 +46,19 @@ function useScrub(width: number, n: number, onSelect: (i: number | null) => void
     onResponderTerminationRequest: () => false,
     onResponderGrant: (e: GestureResponderEvent) => {
       lockSwipe(true);
-      onSelect(at(e));
+      const i = at(e);
+      setReopened(i === selected ? i : null);
+      onSelect(i);
     },
-    onResponderMove: (e: GestureResponderEvent) => onSelect(at(e)),
-    onResponderRelease: () => lockSwipe(false),
+    onResponderMove: (e: GestureResponderEvent) => {
+      const i = at(e);
+      if (i !== reopened) setReopened(null);
+      onSelect(i);
+    },
+    onResponderRelease: () => {
+      lockSwipe(false);
+      if (reopened !== null) onSelect(null);
+    },
     onResponderTerminate: () => lockSwipe(false),
   };
 }
@@ -103,7 +114,7 @@ export function BarChart({ width, height = 132, values, lastIdx, todayIdx, avg, 
     ).start();
   }, [values, top, n, anims]);
 
-  const scrub = useScrub(width, n, onSelect);
+  const scrub = useScrub(width, n, selected, onSelect);
 
   return (
     <View style={{ width, height: height + AXIS_H, marginTop: 36 }} {...scrub}>
@@ -228,7 +239,7 @@ export function LineChart({
       return best.i;
     };
   }, [points]);
-  const scrub = useScrub(width, n, onSelect, nearest);
+  const scrub = useScrub(width, n, selected, onSelect, nearest);
   const selPoint = points.find((p) => p.i === selected);
 
   return (

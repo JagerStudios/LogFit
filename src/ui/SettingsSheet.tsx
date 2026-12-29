@@ -176,8 +176,7 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
               label={t.settings.weightNudge}
               hint={t.settings.weightNudgeHint}
               value={settings.weightNudge}
-              disabled={!r.enabled}
-              onChange={(weightNudge) => updateSettings({ weightNudge })}
+              onChange={(weightNudge) => notifSwitch({ weightNudge }, weightNudge)}
             />
             <SwitchRow label={t.settings.weekly} hint={t.settings.weeklyHint} value={settings.weekly} onChange={(weekly) => notifSwitch({ weekly }, weekly)} />
             <SwitchRow
