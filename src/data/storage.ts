@@ -12,7 +12,7 @@ const SETTINGS_KEY = 'logfit:settings:v1';
 
 export const emptyData = (): LogData => ({ schema: 1, entries: {} });
 export const defaultSettings = (): Settings => ({
-  theme: 'system',
+  theme: 'light',
   weightUnit: 'kg',
   reminder: { ...DEFAULT_REMINDER },
   weekly: true,

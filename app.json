@@ -3,7 +3,7 @@
     "name": "LogFit",
     "slug": "logfit",
     "scheme": "logfit",
-    "version": "1.6.9",
+    "version": "1.6.10",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -21,7 +21,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 17
+      "versionCode": 18
     },
     "web": {
       "name": "LogFit",

@@ -21,30 +21,36 @@ const when = (it: FeedItem) => {
 
 interface StatItem {
   Icon: typeof IconKcal;
-  value: string;
+  text: string;
+  /** Read out by screen readers, where the icon says nothing. */
   label: string;
   /** Inside the goal: the number turns green. Missing a goal isn't marked. */
   good?: boolean;
 }
 
-/** Only what was logged, in the order of the Today form. */
+/** Only what was logged. The workout comes last: it is the one that gets cut when space runs out. */
 function statsOf(it: FeedItem, g: Goals): StatItem[] {
   const out: StatItem[] = [];
-  if (it.kcal != null) out.push({ Icon: IconKcal, value: fmtInt(it.kcal), label: t.units.kcal, good: it.kcal <= g.kcalMax });
-  if (it.steps != null) out.push({ Icon: IconShoe, value: fmtInt(it.steps), label: t.units.steps, good: it.steps >= g.stepsMin });
-  if (it.sport === 'weights' || it.sport === 'other')
-    out.push({
-      Icon: IconSport,
-      value: it.sport === 'weights' ? t.today.sportWeights : it.sportName || t.today.sportOther,
-      label: it.sportMinutes ? `${it.sportMinutes} ${t.units.min}` : t.logs.workout,
-    });
-  if (it.weightKg != null) out.push({ Icon: IconWeight, value: fmtWeight(it.weightKg).replace('.', DECIMAL_SEP), label: t.units.kg });
+  if (it.kcal != null) out.push({ Icon: IconKcal, text: fmtInt(it.kcal), label: t.units.kcal, good: it.kcal <= g.kcalMax });
+  if (it.steps != null) out.push({ Icon: IconShoe, text: fmtInt(it.steps), label: t.units.steps, good: it.steps >= g.stepsMin });
+  if (it.weightKg != null) out.push({ Icon: IconWeight, text: fmtWeight(it.weightKg).replace('.', DECIMAL_SEP), label: t.units.kg });
+  if (it.sport === 'weights' || it.sport === 'other') {
+    const name = it.sport === 'weights' ? t.today.sportWeights : it.sportName || t.today.sportOther;
+    // On weigh-in days the row holds four values, so the minutes give way.
+    out.push({ Icon: IconSport, text: it.sportMinutes && it.weightKg == null ? `${name} ${it.sportMinutes} ${t.units.min}` : name, label: t.logs.workout });
+  }
+  if (!out.length) out.push({ Icon: IconSport, text: t.today.sportNone, label: t.logs.workout });
   return out;
 }
 
+const AVATAR = 40;
+/** Two 18 pt lines and a 4 pt gap: exactly the avatar's height. */
+const LINE = { lineHeight: 18 };
+
 /**
- * One logged day as a card: who, when, what was logged, and a button to cheer. `showWho` is off
- * on a person's own profile, where every day is theirs and a plain row is enough.
+ * One logged day as a compact row: photo, then name and time over the day's values in a single
+ * line. Spacing grows outwards (4 inside a value, 12 between them, 24 between rows) so each group
+ * reads as one. `showWho` is off on a person's own profile, where every day is theirs.
  */
 export const LogCard = memo(function LogCard({
   it,
@@ -63,86 +69,70 @@ export const LogCard = memo(function LogCard({
   const { settings } = useStore();
   const stats = statsOf(it, settings.goals);
   const who = mine ? t.profile.you : `@${it.username ?? '?'}`;
-  const summary = stats.map((s) => `${s.value} ${s.label}`).join(', ');
+  const lit = mine ? it.likes > 0 : it.liked;
   return (
-    <View
-      style={
-        showWho
-          ? { borderWidth: 1, borderColor: th.a(O.line), borderRadius: 16, padding: 16, marginBottom: 12, gap: 16 }
-          : { borderBottomWidth: 1, borderBottomColor: th.a(O.ghost), paddingVertical: 16, gap: 12 }
-      }
-    >
-      <View accessible accessibilityLabel={`${showWho ? `${who}, ` : ''}${when(it)}: ${summary}`} style={{ gap: showWho ? 16 : 12 }}>
-        {showWho ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar path={it.avatarPath} name={it.username} size={40} />
-            <View style={{ flex: 1 }}>
-              <Txt size={15} weight="medium" numberOfLines={1}>
+    <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: th.a(O.ghost) }}>
+      <View
+        accessible
+        accessibilityLabel={`${showWho ? `${who}, ` : ''}${when(it)}: ${stats.map((s) => `${s.text} ${s.label}`).join(', ')}`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
+      >
+        {showWho && <Avatar path={it.avatarPath} name={it.username} size={AVATAR} />}
+        <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingRight: 72 }}>
+            {showWho && (
+              <Txt size={13} weight="medium" numberOfLines={1} style={[LINE, { flexShrink: 1 }]}>
                 {who}
               </Txt>
-              <Txt size={13} opacity={O.muted} num>
-                {when(it)}
-              </Txt>
-            </View>
+            )}
+            <Txt size={12} opacity={O.muted} num numberOfLines={1} style={LINE}>
+              {when(it)}
+            </Txt>
           </View>
-        ) : (
-          <Txt size={13} opacity={O.muted} num>
-            {when(it)}
-          </Txt>
-        )}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 }}>
-          {stats.map((s, i) => (
-            // A long sport name gets the whole row.
-            <View key={i} style={{ width: s.value.length > 10 ? '100%' : '50%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 }}>
-              <View style={{ width: 18 }}>
-                <s.Icon size={18} color={th.a(O.muted)} />
-              </View>
-              <Txt size={17} color={s.good ? th.green : th.fg} num numberOfLines={1} style={{ flexShrink: 1 }}>
-                {s.value}
-                <Txt size={13} opacity={O.muted}>
-                  {' '}
-                  {s.label}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {stats.map((s, i) => (
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: s.Icon === IconSport ? 1 : 0 }}>
+                <View style={{ width: 14 }}>
+                  <s.Icon size={14} color={th.a(O.muted)} />
+                </View>
+                <Txt size={13} color={s.good ? th.green : th.fg} num numberOfLines={1} maxFontSizeMultiplier={1.15} style={[LINE, { flexShrink: 1 }]}>
+                  {s.text}
                 </Txt>
-              </Txt>
-            </View>
-          ))}
+              </View>
+            ))}
+          </View>
         </View>
       </View>
 
-      {/* Your own days can't be cheered: they only show who did. */}
-      {(!mine || it.likes > 0) && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          {!mine && (
-            <Pressable
-              onPress={() => onLike(it)}
-              accessibilityRole="button"
-              accessibilityLabel={it.liked ? t.logs.unlike : t.logs.like}
-              accessibilityState={{ selected: it.liked }}
-              hitSlop={4}
-              style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: th.a(O.line), backgroundColor: it.liked ? th.a(O.ghost) : 'transparent' }}
-            >
-              <IconHeart size={16} filled={it.liked} color={it.liked ? th.red : th.fg} />
-              <Txt size={14} weight="medium">
-                {it.liked ? t.logs.liked : t.logs.like}
-              </Txt>
-            </Pressable>
-          )}
-          {it.likes > 0 && (
-            <Pressable
-              onPress={() => onLikers(it)}
-              accessibilityRole="button"
-              accessibilityHint={t.logs.likedBy}
-              hitSlop={4}
-              style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}
-            >
-              {mine && <IconHeart size={16} filled color={th.red} />}
-              <Txt size={13} opacity={O.muted} num numberOfLines={1}>
-                {t.logs.likes(it.likes)}
-              </Txt>
-            </Pressable>
-          )}
-        </View>
-      )}
+      {/* On the name's line, but with full 44 pt targets. The number opens who cheered; your own
+          days can't be cheered, so there the heart opens it too. */}
+      <View style={{ position: 'absolute', top: 0, right: -12, flexDirection: 'row' }}>
+        {it.likes > 0 && (
+          <Pressable
+            onPress={() => onLikers(it)}
+            accessibilityRole="button"
+            accessibilityLabel={t.logs.likes(it.likes)}
+            accessibilityHint={t.logs.likedBy}
+            style={{ height: 44, minWidth: 36, paddingRight: 2, alignItems: 'flex-end', justifyContent: 'center' }}
+          >
+            <Txt size={12} opacity={O.muted} num>
+              {it.likes}
+            </Txt>
+          </Pressable>
+        )}
+        {(!mine || it.likes > 0) && (
+          <Pressable
+            onPress={() => (mine ? onLikers(it) : onLike(it))}
+            accessible={!mine}
+            accessibilityRole="button"
+            accessibilityLabel={mine ? t.logs.likes(it.likes) : it.liked ? t.logs.unlike : t.logs.like}
+            accessibilityState={{ selected: it.liked }}
+            style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <IconHeart size={16} filled={lit} color={lit ? th.red : th.a(O.muted)} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 });

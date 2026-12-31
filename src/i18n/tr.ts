@@ -159,7 +159,6 @@ export const tr: Strings = {
     empty: 'Henüz bir şey yok. Profilinden arkadaş ekle, günleri burada görünsün.',
     addFriends: 'Arkadaş ekle',
     like: 'Tebrik et',
-    liked: 'Tebrik ettin',
     unlike: 'Tebriği geri al',
     you: 'sen',
     loadMore: 'Daha fazla',

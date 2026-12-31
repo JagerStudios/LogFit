@@ -159,7 +159,6 @@ export const en = {
     empty: 'Nothing here yet. Add friends from your profile and their days show up here.',
     addFriends: 'Add friends',
     like: 'Cheer',
-    liked: 'Cheered',
     unlike: 'Take back cheer',
     you: 'you',
     loadMore: 'Load more',
